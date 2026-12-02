@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Цвет-акцент, который можно выбрать в профиле.
+/// Тёплые оранжевые оттенки фирменной палитры.
 class AccentOption {
   final String name;
   final Color color;
@@ -8,23 +8,23 @@ class AccentOption {
 }
 
 const accentOptions = [
-  AccentOption('Коралл', Color(0xFFFF6B57)),
-  AccentOption('Изумруд', Color(0xFF10A37F)),
-  AccentOption('Фиолет', Color(0xFF8B5CF6)),
-  AccentOption('Небо', Color(0xFF0EA5E9)),
-  AccentOption('Розовый', Color(0xFFEC4899)),
+  AccentOption('Апельсин', Color(0xFFC4550A)),
+  AccentOption('Мандарин', Color(0xFFB8490A)),
+  AccentOption('Корица', Color(0xFFAD4804)),
+  AccentOption('Янтарь', Color(0xFFC04A18)),
+  AccentOption('Абрикос', Color(0xFFB85216)),
 ];
 
-// Тёмно-синяя палитра. Весь текст белый.
-const Color bgColor = Color(0xFF0A0F1F);
-const Color surfaceColor = Color(0xFF141B2F);
-const Color surfaceHigh = Color(0xFF1E2744);
+// Светлая основа с оранжевым акцентом и тёплыми нейтральными поверхностями.
+const Color bgColor = Color(0xFFFFFAF5);
+const Color surfaceColor = Color(0xFFFFFFFF);
+const Color surfaceHigh = Color(0xFFFFF0E2);
 
 // Цвета статусов (стол, бронь, заказ).
-const Color freeColor = Color(0xFF22C55E);
-const Color busyColor = Color(0xFFEF4444);
-const Color reservedColor = Color(0xFFF59E0B);
-const Color skyColor = Color(0xFF38BDF8);
+const Color freeColor = Color(0xFF16845B);
+const Color busyColor = Color(0xFFCC4236);
+const Color reservedColor = Color(0xFFEA7B18);
+const Color skyColor = Color(0xFF397DA8);
 
 /// Градиент для заметных карточек на основе акцентного цвета.
 LinearGradient accentGradient(Color accent) {
@@ -41,19 +41,19 @@ LinearGradient accentGradient(Color accent) {
 }
 
 ThemeData buildTheme(Color accent) {
-  final scheme = ColorScheme.dark(
+  final scheme = ColorScheme.light(
     primary: accent,
     onPrimary: Colors.white,
     secondary: accent,
     onSecondary: Colors.white,
     surface: surfaceColor,
-    onSurface: Colors.white,
+    onSurface: const Color(0xFF29231F),
     surfaceContainer: surfaceColor,
     surfaceContainerHigh: surfaceHigh,
     surfaceContainerHighest: surfaceHigh,
     error: busyColor,
     onError: Colors.white,
-    outline: Colors.white38,
+    outline: const Color(0xFFE6D9CD),
   );
 
   OutlineInputBorder border(Color color, [double width = 1]) {
@@ -65,21 +65,62 @@ ThemeData buildTheme(Color accent) {
 
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: Brightness.light,
     colorScheme: scheme,
     scaffoldBackgroundColor: bgColor,
-    textTheme: ThemeData.dark()
+    visualDensity: VisualDensity.standard,
+    textTheme: ThemeData.light()
         .textTheme
-        .apply(bodyColor: Colors.white, displayColor: Colors.white),
-    iconTheme: const IconThemeData(color: Colors.white),
+        .apply(
+          bodyColor: const Color(0xFF29231F),
+          displayColor: const Color(0xFF29231F),
+        )
+        .copyWith(
+          headlineLarge: const TextStyle(
+            fontSize: 32,
+            height: 1.12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+          ),
+          headlineMedium: const TextStyle(
+            fontSize: 26,
+            height: 1.18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+          ),
+          headlineSmall: const TextStyle(
+            fontSize: 22,
+            height: 1.22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+          ),
+          titleLarge:
+              const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          titleMedium:
+              const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          bodyLarge: const TextStyle(fontSize: 16, height: 1.45),
+          bodyMedium: const TextStyle(fontSize: 14, height: 1.4),
+        ),
+    iconTheme: const IconThemeData(color: Color(0xFF51463D)),
+    cardTheme: CardThemeData(
+      color: surfaceColor,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFFF0E5DB)),
+      ),
+      clipBehavior: Clip.antiAlias,
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: bgColor,
-      foregroundColor: Colors.white,
+      foregroundColor: Color(0xFF29231F),
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      toolbarHeight: 64,
       titleTextStyle: TextStyle(
-        color: Colors.white,
+        color: Color(0xFF29231F),
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
@@ -87,61 +128,65 @@ ThemeData buildTheme(Color accent) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: surfaceColor,
-      border: border(Colors.white12),
-      enabledBorder: border(Colors.white12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: border(const Color(0xFFE6D9CD)),
+      enabledBorder: border(const Color(0xFFE6D9CD)),
       focusedBorder: border(accent, 1.6),
       errorBorder: border(busyColor),
       focusedErrorBorder: border(busyColor, 1.6),
-      labelStyle: const TextStyle(color: Colors.white70),
-      hintStyle: const TextStyle(color: Colors.white38),
-      prefixIconColor: Colors.white70,
-      suffixIconColor: Colors.white70,
+      labelStyle: const TextStyle(color: Colors.black54),
+      hintStyle: const TextStyle(color: Colors.black38),
+      prefixIconColor: Colors.black54,
+      suffixIconColor: Colors.black54,
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: surfaceColor,
-      indicatorColor: accent,
-      height: 68,
+      backgroundColor: Colors.white,
+      indicatorColor: accent.withValues(alpha: 0.14),
+      height: 76,
       labelTextStyle: WidgetStateProperty.all(
-        const TextStyle(fontSize: 12, color: Colors.white),
+        const TextStyle(
+            fontSize: 12,
+            color: Color(0xFF51463D),
+            fontWeight: FontWeight.w600),
       ),
       iconTheme: WidgetStateProperty.all(
-        const IconThemeData(color: Colors.white),
+        const IconThemeData(color: Color(0xFF76695F)),
       ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: surfaceColor,
       selectedColor: accent,
-      labelStyle: const TextStyle(color: Colors.white),
-      secondaryLabelStyle: const TextStyle(color: Colors.white),
+      labelStyle: const TextStyle(color: Color(0xFF51463D)),
+      secondaryLabelStyle: const TextStyle(color: Color(0xFF51463D)),
       checkmarkColor: Colors.white,
-      side: const BorderSide(color: Colors.white12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      side: const BorderSide(color: Color(0xFFE6D9CD)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Colors.white38),
+        foregroundColor: const Color(0xFF51463D),
+        side: const BorderSide(color: Color(0xFFE6D9CD)),
         padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 18),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: Colors.white),
+      style: TextButton.styleFrom(foregroundColor: accent),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: accent,
       foregroundColor: Colors.white,
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: surfaceHigh,
+      backgroundColor: const Color(0xFF29231F),
       contentTextStyle: const TextStyle(color: Colors.white),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -153,13 +198,40 @@ ThemeData buildTheme(Color accent) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: Colors.white12),
+    dialogTheme: DialogThemeData(
+      backgroundColor: surfaceColor,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: const TextStyle(
+        color: Color(0xFF29231F),
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      contentTextStyle: const TextStyle(
+        color: Colors.black54,
+        fontSize: 14,
+        height: 1.45,
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: accent,
+      linearTrackColor: accent.withValues(alpha: 0.18),
+      circularTrackColor: accent.withValues(alpha: 0.18),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: surfaceHigh,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      textStyle: const TextStyle(color: Color(0xFF29231F), fontSize: 12),
+    ),
+    dividerTheme: const DividerThemeData(color: Color(0xFFE6D9CD)),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.all(Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? accent
-            : Colors.white24,
+            : const Color(0xFFE6D9CD),
       ),
     ),
     checkboxTheme: CheckboxThemeData(
@@ -168,11 +240,11 @@ ThemeData buildTheme(Color accent) {
             states.contains(WidgetState.selected) ? accent : Colors.transparent,
       ),
       checkColor: WidgetStateProperty.all(Colors.white),
-      side: const BorderSide(color: Colors.white54, width: 1.5),
+      side: const BorderSide(color: Colors.black54, width: 1.5),
     ),
     listTileTheme: const ListTileThemeData(
-      iconColor: Colors.white,
-      textColor: Colors.white,
+      iconColor: Color(0xFF51463D),
+      textColor: Color(0xFF29231F),
     ),
   );
 }

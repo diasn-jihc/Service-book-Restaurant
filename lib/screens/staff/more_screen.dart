@@ -7,6 +7,7 @@ import '../../utils/actions.dart';
 import '../../widgets/accent_picker.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/section_title.dart';
+import '../../widgets/language_picker.dart';
 import 'checklist_screen.dart';
 import 'journal_screen.dart';
 import 'menu_manage_screen.dart';
@@ -54,7 +55,7 @@ class MoreScreen extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(subtitle,
                       style:
-                          const TextStyle(fontSize: 12, color: Colors.white70)),
+                          const TextStyle(fontSize: 12, color: Colors.black54)),
                 ],
               ),
             ),
@@ -86,7 +87,7 @@ class MoreScreen extends StatelessWidget {
                     Text(user.name,
                         style: Theme.of(context).textTheme.titleMedium),
                     Text('${role.title} · ${user.phone}',
-                        style: const TextStyle(color: Colors.white70)),
+                        style: const TextStyle(color: Colors.black54)),
                   ],
                 ),
               ),
@@ -94,28 +95,51 @@ class MoreScreen extends StatelessWidget {
           ),
         ),
         const SectionTitle('Разделы'),
-        _tile(context, Icons.restaurant_menu, 'Меню',
+        _tile(
+            context,
+            Icons.restaurant_menu,
+            'Меню',
             role.canEditMenu ? 'Блюда, цены и стоп-лист' : 'Блюда и цены',
             MenuManageScreen(restaurantId: restaurantId)),
-        _tile(context, Icons.menu_book, 'Журнал обслуживания',
-            'Уборка, поломки, закупки', JournalScreen(restaurantId: restaurantId)),
+        _tile(
+            context,
+            Icons.menu_book,
+            'Журнал обслуживания',
+            'Уборка, поломки, закупки',
+            JournalScreen(restaurantId: restaurantId)),
         if (role.canServe)
-          _tile(context, Icons.checklist, 'Чек-листы',
+          _tile(
+              context,
+              Icons.checklist,
+              'Чек-листы',
               'Открытие и закрытие смены',
               ChecklistPage(restaurantId: restaurantId)),
-        _tile(context, Icons.groups, 'Сотрудники',
-            role.canManage ? 'Добавить и удалить сотрудников' : 'Список команды',
+        _tile(
+            context,
+            Icons.groups,
+            'Сотрудники',
+            role.canManage
+                ? 'Добавить и удалить сотрудников'
+                : 'Список команды',
             StaffListScreen(restaurantId: restaurantId)),
         if (role.canManage) ...[
-          _tile(context, Icons.storefront, 'Профиль ресторана',
+          _tile(
+              context,
+              Icons.storefront,
+              'Профиль ресторана',
               'Название, фото, часы работы',
               RestaurantProfileScreen(restaurantId: restaurantId)),
-          _tile(context, Icons.bar_chart, 'Отчёт за день',
+          _tile(
+              context,
+              Icons.bar_chart,
+              'Отчёт за день',
               'Выручка и заказы по официантам',
               ReportScreen(restaurantId: restaurantId)),
         ],
         const SectionTitle('Цвет приложения'),
         const AppCard(child: AccentPicker()),
+        const SectionTitle('Тіл / Язык'),
+        const AppCard(child: LanguagePicker()),
         const SizedBox(height: 24),
         OutlinedButton.icon(
           onPressed: () => _logout(context),

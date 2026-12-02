@@ -3,6 +3,22 @@ import 'package:flutter/material.dart';
 enum TableZone { hall, cabin, terrace }
 
 extension TableZoneInfo on TableZone {
+  String localizedTitle(Locale locale) => locale.languageCode == 'kk'
+      ? switch (this) {
+          TableZone.hall => 'Зал',
+          TableZone.cabin => 'Жеке бөлме',
+          TableZone.terrace => 'Терраса',
+        }
+      : title;
+
+  String localizedPlural(Locale locale) => locale.languageCode == 'kk'
+      ? switch (this) {
+          TableZone.hall => 'Зал',
+          TableZone.cabin => 'Жеке бөлмелер',
+          TableZone.terrace => 'Терраса',
+        }
+      : plural;
+
   String get title {
     switch (this) {
       case TableZone.hall:
@@ -41,6 +57,14 @@ extension TableZoneInfo on TableZone {
 enum TableStatus { free, reserved, occupied }
 
 extension TableStatusInfo on TableStatus {
+  String localizedTitle(Locale locale) => locale.languageCode == 'kk'
+      ? switch (this) {
+          TableStatus.free => 'Бос',
+          TableStatus.reserved => 'Броньдалған',
+          TableStatus.occupied => 'Бос емес',
+        }
+      : title;
+
   String get title {
     switch (this) {
       case TableStatus.free:

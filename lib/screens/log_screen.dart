@@ -18,9 +18,8 @@ class _LogScreenState extends State<LogScreen> {
   @override
   Widget build(BuildContext context) {
     final entries = context.watch<JournalBloc>().state.entries;
-    final items = entries
-        .where((e) => _filter == null || e.category == _filter)
-        .toList();
+    final items =
+        entries.where((e) => _filter == null || e.category == _filter).toList();
 
     return Column(
       children: [

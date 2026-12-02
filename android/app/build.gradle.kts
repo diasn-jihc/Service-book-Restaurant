@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -5,8 +8,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val uploadKeyProperties = Properties()
+val uploadKeyPropertiesFile = rootProject.file("key.properties")
+if (uploadKeyPropertiesFile.exists()) {
+    uploadKeyPropertiesFile.inputStream().use { input ->
+        uploadKeyProperties.load(input)
+    }
+}
+val uploadKeyStorePath = uploadKeyProperties.getProperty("storeFile")?.trim().orEmpty()
+val uploadKeyStore = uploadKeyStorePath.takeIf { it.isNotEmpty() }?.let { file(it) }
+val hasUploadSigningConfig = uploadKeyStorePropertiesAreComplete(
+    uploadKeyProperties,
+    uploadKeyStore,
+)
+
 android {
-    namespace = "com.example.service_book"
+    namespace = "kz.stolik.booking"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,21 +37,44 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.service_book"
+        applicationId = "kz.stolik.booking"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    if (hasUploadSigningConfig) {
+        signingConfigs {
+            create("release") {
+                storeFile = uploadKeyStore
+                storePassword = requireNotNull(
+                    uploadKeyProperties.getProperty("storePassword"),
+                )
+                keyAlias = requireNotNull(
+                    uploadKeyProperties.getProperty("keyAlias"),
+                )
+                keyPassword = requireNotNull(
+                    uploadKeyProperties.getProperty("keyPassword"),
+                )
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasUploadSigningConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (gradle.startParameter.taskNames.any {
+                    it.contains("release", ignoreCase = true)
+                }) {
+                throw GradleException(
+                    "Release builds require a complete android/key.properties and its upload keystore. " +
+                        "See android/key.properties.example.",
+                )
+            }
         }
     }
 }
@@ -42,3 +82,11 @@ android {
 flutter {
     source = "../.."
 }
+
+fun uploadKeyStorePropertiesAreComplete(
+    properties: Properties,
+    keyStore: File?,
+): Boolean = keyStore?.isFile == true &&
+    listOf("storePassword", "keyAlias", "keyPassword").all {
+        !properties.getProperty(it).isNullOrBlank()
+    }

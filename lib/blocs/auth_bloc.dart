@@ -24,7 +24,8 @@ class LoggedOut extends AuthEvent {}
 class AuthState {
   final AppUser? user; // null — никто не вошёл
   final String? error; // ошибка входа
-  const AuthState({this.user, this.error});
+  final bool isLoading;
+  const AuthState({this.user, this.error, this.isLoading = false});
 
   bool get isLoggedIn => user != null;
 }
@@ -33,14 +34,20 @@ class AuthState {
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc(this._repo) : super(AuthState(user: _repo.restoreSession())) {
     on<LoginRequested>((event, emit) async {
-      final result = await _repo.login(event.phone, event.password);
-      final user = result.user;
-      if (user == null) {
-        emit(AuthState(error: result.error));
-        return;
+      if (state.isLoading) return;
+      emit(AuthState(user: state.user, isLoading: true));
+      try {
+        final result = await _repo.login(event.phone, event.password);
+        final user = result.user;
+        if (user == null) {
+          emit(AuthState(error: result.error));
+          return;
+        }
+        await _repo.saveSession(user.id);
+        emit(AuthState(user: user));
+      } catch (error) {
+        emit(AuthState(error: error.toString()));
       }
-      await _repo.saveSession(user.id);
-      emit(AuthState(user: user));
     });
 
     on<SessionStarted>((event, emit) async {

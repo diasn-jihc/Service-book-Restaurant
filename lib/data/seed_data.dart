@@ -31,7 +31,7 @@ class _Demo {
   });
 }
 
-const _demos = [
+const _baseDemos = [
   _Demo(
     name: 'Дастархан',
     city: 'Алматы',
@@ -94,6 +94,52 @@ const _demos = [
     cuisine: 'Казахская',
     description: 'Блюда из речной рыбы, шашлык и национальные супы.',
   ),
+];
+
+const _additionalDemoCatalog = <(String, String, String)>[
+  ('Qonaq Dәм', 'Алматы', 'Казахская'),
+  ('Aport Terrace', 'Алматы', 'Европейская'),
+  ('Arman Family', 'Астана', 'Казахская'),
+  ('Saryarka Kitchen', 'Астана', 'Восточная'),
+  ('Ordabasy Table', 'Шымкент', 'Гриль и стейки'),
+  ('Tulip Cafe', 'Шымкент', 'Кофейня'),
+  ('Syr Ana', 'Кызылорда', 'Казахская'),
+  ('Aral Dәм', 'Кызылорда', 'Восточная'),
+  ('Ken Dala', 'Караганда', 'Казахская'),
+  ('Miner Hall', 'Караганда', 'Европейская'),
+  ('Batys Food', 'Актобе', 'Фастфуд'),
+  ('Aqtobe Family', 'Актобе', 'Казахская'),
+  ('Zhaiyq Lounge', 'Атырау', 'Европейская'),
+  ('Caspian Grill', 'Атырау', 'Гриль и стейки'),
+  ('Ertis Cafe', 'Павлодар', 'Кофейня'),
+  ('Irtysh Brasserie', 'Павлодар', 'Европейская'),
+  ('Altai Table', 'Усть-Каменогорск', 'Казахская'),
+  ('Ulba Bistro', 'Усть-Каменогорск', 'Итальянская'),
+  ('Abai Table', 'Семей', 'Казахская'),
+  ('Irtysh Family', 'Семей', 'Восточная'),
+  ('Caspian Taste', 'Актау', 'Японская'),
+  ('Mangystau Grill', 'Актау', 'Гриль и стейки'),
+  ('Tobyl Hall', 'Костанай', 'Европейская'),
+  ('Northern Bakery', 'Костанай', 'Кофейня'),
+  ('Aulie Ata Kitchen', 'Тараз', 'Казахская'),
+  ('Karakhan Cafe', 'Тараз', 'Кофейня'),
+  ('Esil Table', 'Петропавловск', 'Европейская'),
+  ('North House', 'Петропавловск', 'Казахская'),
+  ('Yasawi Dәм', 'Туркестан', 'Восточная'),
+  ('Silk Road Kitchen', 'Туркестан', 'Казахская'),
+];
+
+final _demos = <_Demo>[
+  ..._baseDemos,
+  for (final row in _additionalDemoCatalog)
+    _Demo(
+      name: 'Демо · ${row.$1}',
+      city: row.$2,
+      address: 'Адрес добавит владелец',
+      cuisine: row.$3,
+      description:
+          'Демонстрационная карточка для проверки каталога. Название, адрес, меню и контакты нужно подтвердить у владельца ресторана.',
+    ),
 ];
 
 typedef _MenuRow = (String, int, DishCategory, String);
@@ -218,8 +264,9 @@ void seedDemoData(AppRepository repo) {
     final rid = repo.newId();
     restaurantIds.add(rid);
 
-    final admin = makeUser(
-        'Админ ${demo.name}', '+7700000000${i + 1}', UserRole.admin, rid);
+    final ownerPhone = i < 8 ? '+7700000000${i + 1}' : '+77000000${100 + i}';
+    final admin =
+        makeUser('Админ ${demo.name}', ownerPhone, UserRole.admin, rid);
     repo.users.add(admin);
 
     repo.restaurants.add(Restaurant(
@@ -271,8 +318,7 @@ void seedDemoData(AppRepository repo) {
       final waiter =
           makeUser('Айдос Официант', '+77000000011', UserRole.waiter, rid);
       final cook = makeUser('Мария Повар', '+77000000012', UserRole.cook, rid);
-      final chef =
-          makeUser('Серик Шеф', '+77000000013', UserRole.chef, rid);
+      final chef = makeUser('Серик Шеф', '+77000000013', UserRole.chef, rid);
       repo.users.addAll([waiter, cook, chef]);
 
       // Два стола заняты, чтобы сразу видеть разные статусы.
@@ -437,4 +483,83 @@ void seedDemoData(AppRepository repo) {
       createdAt: DateTime.now().subtract(Duration(days: 8 + i)),
     ));
   }
+}
+
+/// Добавляет новые демонстрационные заведения существующим локальным демо-
+/// установкам. В облачный каталог и release-сборки демо-данные не попадают.
+bool seedAdditionalDemoData(AppRepository repo) {
+  final guest =
+      repo.users.where((user) => user.role == UserRole.guest).firstOrNull;
+  var added = false;
+  for (var i = 0; i < _additionalDemoCatalog.length; i++) {
+    final row = _additionalDemoCatalog[i];
+    final name = 'Демо · ${row.$1}';
+    if (repo.restaurants.any((restaurant) => restaurant.name == name)) continue;
+
+    final id = repo.newId();
+    final phone = '+77000000${100 + _baseDemos.length + i}';
+    final salt = makeSalt();
+    final admin = AppUser(
+      id: repo.newId(),
+      name: 'Демо-владелец · ${row.$1}',
+      phone: phone,
+      role: UserRole.admin,
+      restaurantId: id,
+      salt: salt,
+      passwordHash: hashPassword(demoPassword, salt),
+    );
+    repo.users.add(admin);
+    repo.restaurants.add(Restaurant(
+      id: id,
+      ownerId: admin.id,
+      name: name,
+      city: row.$2,
+      address: 'Адрес добавит владелец',
+      description:
+          'Демонстрационная карточка для проверки каталога. Название, адрес, меню и контакты нужно подтвердить у владельца ресторана.',
+      cuisine: row.$3,
+      phone: phone,
+      openMinutes: 600,
+      closeMinutes: 1380,
+      photos: const [],
+    ));
+
+    const seats = [2, 2, 4, 4, 4, 6, 8, 10];
+    for (var n = 0; n < seats.length; n++) {
+      repo.tables.add(DiningTable(
+        id: repo.newId(),
+        restaurantId: id,
+        number: n + 1,
+        seats: seats[n],
+        zone: n < 5
+            ? TableZone.hall
+            : (n == 5 ? TableZone.terrace : TableZone.cabin),
+      ));
+    }
+    for (final menuRow in _menuFor(row.$3)) {
+      repo.dishes.add(Dish(
+        id: repo.newId(),
+        restaurantId: id,
+        name: menuRow.$1,
+        price: menuRow.$2,
+        category: menuRow.$3,
+        description: menuRow.$4,
+      ));
+    }
+    repo.checklist.addAll(ChecklistItem.defaultsFor(id));
+    if (guest != null) {
+      repo.reviews.add(Review(
+        id: repo.newId(),
+        restaurantId: id,
+        reservationId: null,
+        userId: guest.id,
+        userName: guest.name,
+        stars: 5,
+        text: 'Демо-отзыв для проверки каталога',
+        createdAt: DateTime.now().subtract(const Duration(days: 2)),
+      ));
+    }
+    added = true;
+  }
+  return added;
 }

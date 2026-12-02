@@ -9,5 +9,7 @@ String normalizePhone(String raw) {
   return s;
 }
 
+/// Kazakhstan shares the +7 country code with Russia. This app accepts only
+/// the 10-digit national number format after the +7 prefix.
 bool isValidPhone(String raw) =>
-    RegExp(r'^\+\d{10,15}$').hasMatch(normalizePhone(raw));
+    RegExp(r'^\+7\d{10}$').hasMatch(normalizePhone(raw));

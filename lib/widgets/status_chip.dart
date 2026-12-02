@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Маленькая цветная «таблетка» со статусом.
 class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.label, required this.color, this.icon});
+  const StatusChip(
+      {super.key, required this.label, required this.color, this.icon});
 
   final String label;
   final Color color;

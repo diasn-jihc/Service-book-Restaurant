@@ -11,11 +11,17 @@ class RegistrationScreen extends StatelessWidget {
   const RegistrationScreen({super.key});
 
   void _register(BuildContext context, Worker worker, String password) {
-    final existing = context.read<WorkersBloc>().state.workers.where((item) => item.phone == worker.phone);
+    final existing = context
+        .read<WorkersBloc>()
+        .state
+        .workers
+        .where((item) => item.phone == worker.phone);
     final storage = context.read<StorageService>();
     if (existing.isNotEmpty && storage.hasPassword(worker.phone)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Этот номер уже зарегистрирован. Войдите в аккаунт.')),
+        const SnackBar(
+            content:
+                Text('Этот номер уже зарегистрирован. Войдите в аккаунт.')),
       );
       return;
     }
@@ -34,21 +40,30 @@ class RegistrationScreen extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
                 children: [
-                  CircleAvatar(radius: 44, backgroundColor: accent,
-                    child: const Icon(Icons.restaurant, size: 48)),
+                  CircleAvatar(
+                      radius: 44,
+                      backgroundColor: accent,
+                      child: const Icon(Icons.restaurant, size: 48)),
                   const SizedBox(height: 16),
-                  Text('Сервисная книжка', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  Text('Сервисная книжка',
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineMedium
+                          ?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   const Text('Регистрация сотрудника ресторана'),
                   const SizedBox(height: 28),
                   WorkerForm(
                     submitLabel: 'Зарегистрироваться',
                     onSubmit: (_) {},
-                    onSubmitWithPassword: (worker, password) => _register(context, worker, password),
+                    onSubmitWithPassword: (worker, password) =>
+                        _register(context, worker, password),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LoginScreen())),
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const LoginScreen())),
                     child: const Text('Уже есть аккаунт? Войти'),
                   ),
                 ],

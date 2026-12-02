@@ -87,11 +87,13 @@ class ChecklistItem {
       item('o5', 'Накрыть столы и проверить посуду', ChecklistType.opening),
       item('o6', 'Сверить кассу и терминал', ChecklistType.opening),
       item('c1', 'Вынести мусор', ChecklistType.closing),
-      item('c2', 'Вымыть и продезинфицировать поверхности', ChecklistType.closing),
+      item('c2', 'Вымыть и продезинфицировать поверхности',
+          ChecklistType.closing),
       item('c3', 'Выключить плиты, фритюр и вытяжку', ChecklistType.closing),
       item('c4', 'Убрать продукты в холодильники', ChecklistType.closing),
       item('c5', 'Закрыть кассовую смену', ChecklistType.closing),
-      item('c6', 'Закрыть двери и включить сигнализацию', ChecklistType.closing),
+      item(
+          'c6', 'Закрыть двери и включить сигнализацию', ChecklistType.closing),
     ];
   }
 

@@ -124,9 +124,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> toggleChecklistItem(String id) async {
     _checklist = _checklist
-        .map((i) => i.id == id
-            ? (i.done ? i.reset() : i.markDone(''))
-            : i)
+        .map((i) => i.id == id ? (i.done ? i.reset() : i.markDone('')) : i)
         .toList();
     notifyListeners();
     await _storage.saveChecklist(_checklist, _dayKey(DateTime.now()));

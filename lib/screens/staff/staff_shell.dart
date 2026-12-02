@@ -12,6 +12,7 @@ import 'orders_screen.dart';
 import 'staff_dashboard_screen.dart';
 import 'staff_reservations_screen.dart';
 import 'tables_screen.dart';
+import '../shared/notifications_screen.dart';
 
 class _TabInfo {
   final String id;
@@ -58,7 +59,7 @@ class _StaffShellState extends State<StaffShell> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.storefront, size: 56, color: Colors.white38),
+                const Icon(Icons.storefront, size: 56, color: Colors.black38),
                 const SizedBox(height: 12),
                 const Text('Ресторан этого аккаунта не найден'),
                 const SizedBox(height: 16),
@@ -91,14 +92,16 @@ class _StaffShellState extends State<StaffShell> {
 
     if (role.canServe) {
       tabs.addAll([
-        _TabInfo('dashboard', 'Сводка', Icons.dashboard_outlined,
+        _TabInfo(
+            'dashboard',
+            'Сводка',
+            Icons.dashboard_outlined,
             Icons.dashboard,
             StaffDashboardScreen(restaurantId: rid, onNavigate: go)),
         _TabInfo('tables', 'Столы', Icons.table_restaurant_outlined,
             Icons.table_restaurant, TablesScreen(restaurantId: rid)),
         _TabInfo('reservations', 'Брони', Icons.event_available_outlined,
-            Icons.event_available,
-            StaffReservationsScreen(restaurantId: rid),
+            Icons.event_available, StaffReservationsScreen(restaurantId: rid),
             badge: pendingReservations),
         _TabInfo('orders', 'Заказы', Icons.receipt_long_outlined,
             Icons.receipt_long, OrdersScreen(restaurantId: rid),
@@ -143,10 +146,25 @@ class _StaffShellState extends State<StaffShell> {
             Text(current.label),
             Text(
               '${restaurant.name} · ${role.title}',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Хабарландырулар',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const NotificationsScreen(),
+              ),
+            ),
+            icon: Badge(
+              isLabelVisible: repo.unreadNotificationsCount > 0,
+              label: Text('${repo.unreadNotificationsCount}'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
+        ],
       ),
       body: IndexedStack(
         index: index,

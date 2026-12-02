@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../services/photo_service.dart';
 import '../utils/actions.dart';
+import '../utils/localized_copy.dart';
 import 'restaurant_image.dart';
 
 const maxPhotos = 6;
@@ -23,8 +24,13 @@ class PhotoPickerRow extends StatelessWidget {
     final path = await service.pickPhoto();
     if (!context.mounted) return;
     if (path == null) {
-      showMessage(context,
-          'Фото не добавлено (в веб-версии выбор фото недоступен)');
+      showMessage(
+        context,
+        context.tr(
+          'Фото не добавлено. Выбор фото доступен в мобильном приложении.',
+          'Фото қосылмады. Фото таңдау мобильді қолданбада қолжетімді.',
+        ),
+      );
       return;
     }
     onChanged([...photos, path]);
@@ -46,16 +52,20 @@ class PhotoPickerRow extends StatelessWidget {
                   Positioned(
                     top: 2,
                     right: 2,
-                    child: GestureDetector(
-                      onTap: () {
+                    child: IconButton(
+                      tooltip: context.tr('Удалить фото', 'Фотосуретті жою'),
+                      onPressed: () {
                         final copy = [...photos]..removeAt(i);
                         onChanged(copy);
                       },
-                      child: const CircleAvatar(
-                        radius: 11,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(28, 28),
+                        maximumSize: const Size(28, 28),
+                        padding: EdgeInsets.zero,
                         backgroundColor: Colors.black54,
-                        child: Icon(Icons.close, size: 14),
+                        foregroundColor: Colors.white,
                       ),
+                      icon: const Icon(Icons.close, size: 16),
                     ),
                   ),
                 ],
@@ -70,14 +80,15 @@ class PhotoPickerRow extends StatelessWidget {
                 height: 84,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white38),
+                  border: Border.all(color: Colors.black38),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.add_a_photo_outlined),
-                    SizedBox(height: 4),
-                    Text('Фото', style: TextStyle(fontSize: 12)),
+                    const Icon(Icons.add_a_photo_outlined),
+                    const SizedBox(height: 4),
+                    Text(context.tr('Фото', 'Фото'),
+                        style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               ),

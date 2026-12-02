@@ -28,7 +28,7 @@ class AppCard extends StatelessWidget {
           color: gradient == null ? color : null,
           gradient: gradient,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white10),
+          border: Border.all(color: const Color(0xFFF0E5DB)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),

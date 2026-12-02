@@ -49,7 +49,8 @@ class StaffDashboardScreen extends StatelessWidget {
         repo.staffOrdersOf(restaurantId).where((o) => o.status.isOpen).length;
     final revenue = repo.revenueToday(restaurantId);
     final paidCount = repo.paidOrdersToday(restaurantId);
-    final average = paidCount == 0 ? 0 : revenue ~/ paidCount;
+    final average =
+        paidCount == 0 ? 0 : repo.grossRevenueToday(restaurantId) ~/ paidCount;
     final unresolved =
         repo.entriesOf(restaurantId).where((e) => !e.resolved).length;
     final upcoming = reservations
@@ -59,7 +60,8 @@ class StaffDashboardScreen extends StatelessWidget {
 
     int done(ChecklistType type) =>
         repo.checklistOf(restaurantId, type).where((i) => i.doneToday).length;
-    int total(ChecklistType type) => repo.checklistOf(restaurantId, type).length;
+    int total(ChecklistType type) =>
+        repo.checklistOf(restaurantId, type).length;
 
     void openChecklist() {
       Navigator.of(context).push(
@@ -192,7 +194,7 @@ class StaffDashboardScreen extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text('Ближайших броней нет',
-                style: TextStyle(color: Colors.white70)),
+                style: TextStyle(color: Colors.black54)),
           )
         else
           for (final r in upcoming) ...[
@@ -208,7 +210,7 @@ class StaffDashboardScreen extends StatelessWidget {
                               fontSize: 18, fontWeight: FontWeight.w800)),
                       Text(dayLabel(r.start),
                           style: const TextStyle(
-                              fontSize: 11, color: Colors.white70)),
+                              fontSize: 11, color: Colors.black54)),
                     ],
                   ),
                   const SizedBox(width: 16),
@@ -223,7 +225,7 @@ class StaffDashboardScreen extends StatelessWidget {
                           'Стол №${repo.tableById(r.tableId)?.number ?? '?'}'
                           ' · ${r.guests} гост.',
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white70),
+                              fontSize: 12, color: Colors.black54),
                         ),
                       ],
                     ),
@@ -265,8 +267,8 @@ class _ProgressCard extends StatelessWidget {
               Icon(icon),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(title,
-                    style: Theme.of(context).textTheme.titleMedium),
+                child:
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
               ),
               Text('$done / $total'),
             ],

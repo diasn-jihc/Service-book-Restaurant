@@ -48,7 +48,9 @@ extension UserRoleInfo on UserRole {
 
   /// Работа с залом: столы, брони, заказы гостей.
   bool get canServe =>
-      this == UserRole.admin || this == UserRole.chef || this == UserRole.waiter;
+      this == UserRole.admin ||
+      this == UserRole.chef ||
+      this == UserRole.waiter;
 
   /// Кухня и бар: видят заказы и меняют статус «готовится / готово».
   bool get canCook =>

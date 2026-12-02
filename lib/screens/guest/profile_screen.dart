@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/auth_bloc.dart';
 import '../../blocs/city_cubit.dart';
+import '../../blocs/data_cubit.dart';
 import '../../constants.dart';
 import '../../models/user.dart';
 import '../../theme/app_theme.dart';
@@ -11,6 +12,8 @@ import '../../widgets/accent_picker.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/city_picker.dart';
 import '../../widgets/section_title.dart';
+import '../../widgets/language_picker.dart';
+import '../shared/privacy_notice_screen.dart';
 
 /// Профиль гостя: данные, город, цвет интерфейса, выход.
 class ProfileScreen extends StatelessWidget {
@@ -31,6 +34,27 @@ class ProfileScreen extends StatelessWidget {
     );
     if (ok && context.mounted) {
       context.read<AuthBloc>().add(LoggedOut());
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final confirmed = await askConfirm(
+      context,
+      title: 'Аккаунтты біржола жоясыз ба?',
+      text: 'Бұл әрекет қайтарылмайды. Аккаунт пен оған байланысты броньдар, '
+          'пікірлер және тапсырыстар өшіріледі.',
+      yesLabel: 'Аккаунтты жою',
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      await context.data
+          .run((repository) => repository.deleteCurrentGuestAccount());
+      if (!context.mounted) return;
+      context.read<AuthBloc>().add(LoggedOut());
+      showMessage(context, 'Аккаунт жойылды');
+    } catch (error) {
+      if (!context.mounted) return;
+      showMessage(context, 'Аккаунтты жою мүмкін болмады: $error');
     }
   }
 
@@ -71,8 +95,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(user.phone),
-                    Text(user.role.title,
-                        style: const TextStyle(fontSize: 12)),
+                    Text(user.role.title, style: const TextStyle(fontSize: 12)),
                   ],
                 ),
               ),
@@ -93,15 +116,39 @@ class ProfileScreen extends StatelessWidget {
         ),
         const SectionTitle('Цвет интерфейса'),
         const AppCard(child: AccentPicker()),
+        const SectionTitle('Тіл / Язык'),
+        const AppCard(child: LanguagePicker()),
         const SectionTitle('О приложении'),
         const AppCard(
           child: Text(
             '$appName — найдите ресторан в своём городе, выберите свободный '
             'стол или кабинку, забронируйте его и закажите блюда заранее. '
             'Рестораны видят вашу бронь и готовятся к вашему приходу.',
-            style: TextStyle(color: Colors.white70, height: 1.4),
+            style: TextStyle(color: Colors.black54, height: 1.4),
           ),
         ),
+        const SectionTitle('Құпиялық'),
+        AppCard(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PrivacyNoticeScreen()),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.privacy_tip_outlined),
+              SizedBox(width: 12),
+              Expanded(child: Text('Құпиялық және деректер')),
+              Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
+        if (context.repo.hasCloudBackend) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => _deleteAccount(context),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Аккаунтты жою'),
+          ),
+        ],
         const SizedBox(height: 20),
         OutlinedButton.icon(
           onPressed: () => _logout(context),

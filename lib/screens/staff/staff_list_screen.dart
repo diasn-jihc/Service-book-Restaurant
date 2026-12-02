@@ -67,7 +67,7 @@ class StaffListScreen extends StatelessWidget {
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       Text('${w.role.title} · ${w.phone}',
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white70)),
+                              fontSize: 12, color: Colors.black54)),
                     ],
                   ),
                 ),
@@ -164,9 +164,8 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
               controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
               decoration: fieldDecoration('Имя и фамилия', Icons.person),
-              validator: (v) => (v == null || v.trim().length < 2)
-                  ? 'Введите имя'
-                  : null,
+              validator: (v) =>
+                  (v == null || v.trim().length < 2) ? 'Введите имя' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -184,14 +183,13 @@ class _AddStaffScreenState extends State<AddStaffScreen> {
             PasswordField(
               controller: _passCtrl,
               label: 'Пароль для входа',
-              validator: (v) => (v == null || v.length < 6)
-                  ? 'Минимум 6 символов'
-                  : null,
+              validator: (v) =>
+                  (v == null || v.length < 6) ? 'Минимум 6 символов' : null,
             ),
             const SizedBox(height: 8),
             const Text(
               'Сотрудник войдёт по номеру телефона и этому паролю.',
-              style: TextStyle(fontSize: 12, color: Colors.white70),
+              style: TextStyle(fontSize: 12, color: Colors.black54),
             ),
             const SizedBox(height: 20),
             FilledButton.icon(

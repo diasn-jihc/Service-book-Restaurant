@@ -49,7 +49,8 @@ class ChecklistScreen extends StatelessWidget {
                   value: item.doneToday,
                   title: Text(item.title),
                   subtitle: item.doneToday && item.doneAt != null
-                      ? Text('${item.doneBy ?? ''} · ${timeFormat.format(item.doneAt!)}',
+                      ? Text(
+                          '${item.doneBy ?? ''} · ${timeFormat.format(item.doneAt!)}',
                           style: const TextStyle(fontSize: 12))
                       : null,
                   secondary: Icon(icon, size: 20),
@@ -74,8 +75,10 @@ class ChecklistScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
-        _group(context, 'Открытие смены', Icons.wb_sunny_outlined, opening, name),
-        _group(context, 'Закрытие смены', Icons.nightlight_outlined, closing, name),
+        _group(
+            context, 'Открытие смены', Icons.wb_sunny_outlined, opening, name),
+        _group(context, 'Закрытие смены', Icons.nightlight_outlined, closing,
+            name),
         if (user != null && user.role.canManage) ...[
           const SizedBox(height: 16),
           OutlinedButton.icon(

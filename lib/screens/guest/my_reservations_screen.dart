@@ -9,6 +9,7 @@ import '../../models/dining_table.dart';
 import '../../models/reservation.dart';
 import '../../utils/actions.dart';
 import '../../utils/formatters.dart';
+import '../../utils/localized_copy.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/section_title.dart';
@@ -21,18 +22,29 @@ class MyReservationsScreen extends StatelessWidget {
   const MyReservationsScreen({super.key});
 
   Future<void> _cancel(BuildContext context, Reservation r) async {
+    final tr = context.tr;
     final ok = await askConfirm(
       context,
-      title: 'Отменить бронь?',
-      text: 'Стол снова станет доступен другим гостям.',
-      yesLabel: 'Отменить бронь',
+      title: tr('Отменить бронь?', 'Броньнан бас тартасыз ба?'),
+      text: tr(
+        'Стол снова станет доступен другим гостям.',
+        'Үстел басқа қонақтарға қайта қолжетімді болады.',
+      ),
+      yesLabel: tr('Отменить бронь', 'Броньнан бас тарту'),
     );
     if (!ok || !context.mounted) return;
-    await context.data.run((repo) => repo.cancelReservation(r.id));
-    if (context.mounted) showMessage(context, 'Бронь отменена');
+    try {
+      await context.data.run((repo) => repo.cancelReservation(r.id));
+      if (context.mounted) showMessage(context, tr('Бронь отменена', 'Броньнан бас тартылды'));
+    } catch (error) {
+      if (context.mounted) {
+        showMessage(context, '${tr('Не удалось отменить бронь', 'Броньнан бас тарту мүмкін болмады')}: $error');
+      }
+    }
   }
 
   Future<void> _review(BuildContext context, Reservation r) async {
+    final tr = context.tr;
     final user = context.read<AuthBloc>().state.user;
     if (user == null) return;
 
@@ -42,7 +54,7 @@ class MyReservationsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Ваш отзыв'),
+          title: Text(tr('Ваш отзыв', 'Пікіріңіз')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -55,8 +67,11 @@ class MyReservationsScreen extends StatelessWidget {
                 controller: textCtrl,
                 maxLines: 3,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: 'Как всё прошло? (необязательно)',
+                decoration: InputDecoration(
+                  hintText: tr(
+                    'Как всё прошло? (необязательно)',
+                    'Қалай өтті? (міндетті емес)',
+                  ),
                 ),
               ),
             ],
@@ -64,11 +79,11 @@ class MyReservationsScreen extends StatelessWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Отмена'),
+              child: Text(tr('Отмена', 'Бас тарту')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Отправить'),
+              child: Text(tr('Отправить', 'Жіберу')),
             ),
           ],
         ),
@@ -87,21 +102,25 @@ class MyReservationsScreen extends StatelessWidget {
       ),
     );
     if (!context.mounted) return;
-    showMessage(context, error ?? 'Спасибо за отзыв!');
+    showMessage(context, error ?? tr('Спасибо за отзыв!', 'Пікіріңізге рақмет!'));
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
+    final locale = Localizations.localeOf(context);
     final repo = context.repo;
     final user = context.read<AuthBloc>().state.user;
     if (user == null) return const SizedBox.shrink();
 
     final all = repo.reservationsOfUser(user.id);
     if (all.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.event_seat_outlined,
-        text: 'У вас пока нет броней.\n'
-            'Откройте вкладку «Рестораны» и забронируйте стол.',
+        text: tr(
+          'У вас пока нет броней.\nОткройте вкладку «Рестораны» и забронируйте стол.',
+          'Сізде әзірге бронь жоқ.\n«Мейрамханалар» бөлімінен үстел брондаңыз.',
+        ),
       );
     }
 
@@ -116,25 +135,27 @@ class MyReservationsScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
         if (upcoming.isNotEmpty) ...[
-          const SectionTitle('Предстоящие'),
+          SectionTitle(tr('Предстоящие', 'Алдағы броньдар')),
           for (final r in upcoming) ...[
             _ReservationCard(
               reservation: r,
               repo: repo,
               onCancel: () => _cancel(context, r),
               onReview: () => _review(context, r),
+              locale: locale,
             ),
             const SizedBox(height: 12),
           ],
         ],
         if (history.isNotEmpty) ...[
-          const SectionTitle('История'),
+          SectionTitle(tr('История', 'Тарих')),
           for (final r in history) ...[
             _ReservationCard(
               reservation: r,
               repo: repo,
               onCancel: () => _cancel(context, r),
               onReview: () => _review(context, r),
+              locale: locale,
             ),
             const SizedBox(height: 12),
           ],
@@ -150,12 +171,14 @@ class _ReservationCard extends StatelessWidget {
     required this.repo,
     required this.onCancel,
     required this.onReview,
+    required this.locale,
   });
 
   final Reservation reservation;
   final AppRepository repo;
   final VoidCallback onCancel;
   final VoidCallback onReview;
+  final Locale locale;
 
   @override
   Widget build(BuildContext context) {
@@ -184,29 +207,38 @@ class _ReservationCard extends StatelessWidget {
                       ?.copyWith(fontWeight: FontWeight.w800),
                 ),
               ),
-              StatusChip(label: r.status.title, color: r.status.color),
+              StatusChip(
+                label: r.status.localizedTitle(locale),
+                color: r.status.color,
+              ),
             ],
           ),
           const SizedBox(height: 10),
-          _Line(Icons.event,
+          _Line(
+              Icons.event,
               '${dayLabel(r.start)}, ${timeFormat.format(r.start)} – '
               '${timeFormat.format(r.end)}'),
           _Line(
             Icons.table_restaurant,
             table == null
-                ? 'Стол удалён'
-                : 'Стол №${table.number} · ${table.zone.title}',
+                ? context.tr('Стол удалён', 'Үстел өшірілген')
+                : context.tr('Стол №${table.number}', '${table.number}-үстел') +
+                    ' · ${table.zone.localizedTitle(locale)}',
           ),
-          _Line(Icons.groups, '${r.guests} гост.'),
+          _Line(
+            Icons.groups,
+            '${r.guests} ${context.tr('гостей', 'қонақ')}',
+          ),
           if (r.comment.isNotEmpty) _Line(Icons.edit_note, r.comment),
           if (order != null && order.status != OrderStatus.cancelled) ...[
             const Divider(height: 22),
-            Text('Заказ заранее · ${money(order.total)}',
+            Text(
+                '${context.tr('Заказ заранее', 'Алдын ала тапсырыс')} · ${money(order.total)}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             for (final item in order.items)
               Text('${item.name} × ${item.qty}',
-                  style: const TextStyle(color: Colors.white70)),
+                  style: const TextStyle(color: Colors.black54)),
           ],
           const SizedBox(height: 12),
           Wrap(
@@ -219,7 +251,7 @@ class _ReservationCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 10)),
-                  child: const Text('Отменить'),
+                  child: Text(context.tr('Отменить', 'Бас тарту')),
                 ),
               if (canReview)
                 FilledButton.icon(
@@ -228,7 +260,7 @@ class _ReservationCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 10)),
                   icon: const Icon(Icons.star_rounded),
-                  label: const Text('Оставить отзыв'),
+                  label: Text(context.tr('Оставить отзыв', 'Пікір қалдыру')),
                 ),
               if (restaurant != null)
                 TextButton(
@@ -238,7 +270,7 @@ class _ReservationCard extends StatelessWidget {
                           RestaurantDetailScreen(restaurantId: restaurant.id),
                     ),
                   ),
-                  child: const Text('О ресторане'),
+                  child: Text(context.tr('О ресторане', 'Мейрамхана туралы')),
                 ),
             ],
           ),
@@ -260,7 +292,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.white70),
+          Icon(icon, size: 18, color: Colors.black54),
           const SizedBox(width: 10),
           Expanded(child: Text(text)),
         ],

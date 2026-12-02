@@ -58,7 +58,7 @@ create table if not exists public.reservations (
   id text primary key,
   restaurant_id text not null references public.restaurants(id),
   table_id text not null references public.dining_tables(id),
-  user_id uuid not null references public.profiles(id),
+  user_id uuid not null references public.profiles(id) on delete cascade,
   guest_name text not null,
   phone text not null,
   starts_at timestamptz not null,
@@ -90,23 +90,41 @@ create table if not exists public.orders (
   id text primary key,
   restaurant_id text not null references public.restaurants(id),
   table_id text references public.dining_tables(id),
-  reservation_id text references public.reservations(id),
-  created_by_id uuid not null references public.profiles(id),
+  reservation_id text references public.reservations(id) on delete cascade,
+  created_by_id uuid not null references public.profiles(id) on delete cascade,
   created_by_name text not null,
   items jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array'),
   status text not null default 'fresh'
-    check (status in ('fresh', 'cooking', 'ready', 'served', 'paid', 'cancelled')),
+    check (status in ('fresh', 'cooking', 'ready', 'served', 'paid', 'refunded', 'cancelled')),
   comment text not null default '',
   created_at timestamptz not null default now(),
   for_time timestamptz,
-  paid_at timestamptz
+  paid_at timestamptz,
+  paid_by uuid references public.profiles(id) on delete set null,
+  payment_method text check (
+    payment_method is null or payment_method in ('cash', 'card_terminal', 'kaspi_qr')
+  ),
+  refunded_at timestamptz,
+  refunded_by uuid references public.profiles(id) on delete set null,
+  refund_method text check (
+    refund_method is null or refund_method in ('cash', 'card_terminal', 'kaspi_qr')
+  )
+);
+
+create table if not exists public.shift_reconciliations (
+  restaurant_id text not null references public.restaurants(id) on delete cascade,
+  service_date date not null,
+  actual_amounts jsonb not null check (jsonb_typeof(actual_amounts) = 'object'),
+  closed_by uuid references public.profiles(id) on delete set null,
+  closed_at timestamptz not null default now(),
+  primary key (restaurant_id, service_date)
 );
 
 create table if not exists public.reviews (
   id text primary key,
   restaurant_id text not null references public.restaurants(id) on delete cascade,
   reservation_id text not null unique references public.reservations(id),
-  user_id uuid not null references public.profiles(id),
+  user_id uuid not null references public.profiles(id) on delete cascade,
   user_name text not null,
   stars integer not null check (stars between 1 and 5),
   text text not null default '',
@@ -180,6 +198,42 @@ as $$
       and restaurant_id = target_id
       and role in ('admin', 'chef', 'waiter')
   )
+$$;
+
+create or replace function public.save_shift_reconciliation(
+  p_restaurant_id text,
+  p_service_date date,
+  p_actual_amounts jsonb
+)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_item record;
+begin
+  if not public.can_manage_restaurant(p_restaurant_id) then
+    raise exception 'Not allowed to close this restaurant shift';
+  end if;
+  if p_actual_amounts is null or jsonb_typeof(p_actual_amounts) <> 'object'
+     or not (p_actual_amounts ?& array['cash', 'card_terminal', 'kaspi_qr']) then
+    raise exception 'Provide actual amounts for every payment method';
+  end if;
+  for v_item in select key, value from jsonb_each(p_actual_amounts)
+  loop
+    if v_item.key not in ('cash', 'card_terminal', 'kaspi_qr')
+       or jsonb_typeof(v_item.value) <> 'number'
+       or (v_item.value::text)::numeric < 0 then
+      raise exception 'Invalid actual payment amount';
+    end if;
+  end loop;
+  insert into public.shift_reconciliations(
+    restaurant_id, service_date, actual_amounts, closed_by, closed_at
+  ) values (
+    p_restaurant_id, p_service_date, p_actual_amounts, auth.uid(), now()
+  )
+  on conflict (restaurant_id, service_date) do update set
+    actual_amounts = excluded.actual_amounts,
+    closed_by = excluded.closed_by,
+    closed_at = excluded.closed_at;
+end;
 $$;
 
 create or replace function public.handle_new_auth_user()
@@ -428,6 +482,203 @@ begin
 end;
 $$;
 
+create or replace function public.seat_table(p_id text, p_guests integer)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_table public.dining_tables%rowtype;
+begin
+  select * into v_table from public.dining_tables where id = p_id for update;
+  if not found then raise exception 'Table not found'; end if;
+  if not public.can_serve_restaurant(v_table.restaurant_id) then
+    raise exception 'Not allowed to seat guests at this table';
+  end if;
+  if p_guests < 1 or p_guests > v_table.seats then
+    raise exception 'Guest count exceeds table capacity';
+  end if;
+  if v_table.occupied then raise exception 'Table is already occupied'; end if;
+  if exists (
+    select 1 from public.reservations r
+    where r.table_id = p_id and r.status in ('pending', 'confirmed')
+      and r.starts_at < now() + interval '120 minutes'
+      and r.ends_at > now()
+  ) then raise exception 'Table has an active reservation'; end if;
+  update public.dining_tables
+    set occupied = true, guests = p_guests, since = now()
+    where id = p_id;
+end;
+$$;
+
+create or replace function public.free_table(p_id text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_table public.dining_tables%rowtype;
+begin
+  select * into v_table from public.dining_tables where id = p_id for update;
+  if not found then return; end if;
+  if not public.can_serve_restaurant(v_table.restaurant_id) then
+    raise exception 'Not allowed to free this table';
+  end if;
+  if exists (
+    select 1 from public.orders o
+    where o.table_id = p_id and o.status not in ('paid', 'cancelled')
+      and (o.reservation_id is null or exists (
+        select 1 from public.reservations r
+        where r.id = o.reservation_id and r.status = 'seated'
+      ))
+  ) then raise exception 'Close or cancel open orders before freeing the table'; end if;
+  update public.reservations set status = 'completed'
+    where table_id = p_id and status = 'seated';
+  update public.dining_tables
+    set occupied = false, guests = 0, since = null where id = p_id;
+end;
+$$;
+
+create or replace function public.create_order(
+  p_id text,
+  p_restaurant_id text,
+  p_table_id text,
+  p_items jsonb,
+  p_comment text default ''
+)
+returns jsonb language plpgsql security definer set search_path = public
+as $$
+declare
+  v_profile public.profiles%rowtype;
+  v_table public.dining_tables%rowtype;
+  v_item jsonb;
+  v_dish public.dishes%rowtype;
+  v_qty integer;
+  v_items jsonb := '[]'::jsonb;
+  v_order public.orders%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select * into v_profile from public.profiles where id = auth.uid();
+  if not found or v_profile.restaurant_id <> p_restaurant_id
+     or v_profile.role not in ('admin', 'chef', 'waiter') then
+    raise exception 'Not allowed to create orders for this restaurant';
+  end if;
+  select * into v_table from public.dining_tables
+    where id = p_table_id and restaurant_id = p_restaurant_id for update;
+  if not found or not v_table.occupied then
+    raise exception 'Select an occupied table';
+  end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'Choose at least one dish';
+  end if;
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    v_qty := (v_item ->> 'qty')::integer;
+    if v_qty < 1 or v_qty > 99 then raise exception 'Invalid dish quantity'; end if;
+    select * into v_dish from public.dishes
+      where id = v_item ->> 'dishId' and restaurant_id = p_restaurant_id and available;
+    if not found then raise exception 'A selected dish is unavailable'; end if;
+    v_items := v_items || jsonb_build_array(jsonb_build_object(
+      'dishId', v_dish.id, 'name', v_dish.name, 'price', v_dish.price, 'qty', v_qty
+    ));
+  end loop;
+  insert into public.orders(
+    id, restaurant_id, table_id, created_by_id, created_by_name,
+    items, status, comment
+  ) values (
+    p_id, p_restaurant_id, p_table_id, auth.uid(), v_profile.display_name,
+    v_items, 'fresh', coalesce(p_comment, '')
+  ) returning * into v_order;
+  return to_jsonb(v_order);
+end;
+$$;
+
+create or replace function public.advance_order(p_id text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_order public.orders%rowtype; v_next text;
+begin
+  select * into v_order from public.orders where id = p_id for update;
+  if not found then raise exception 'Order not found'; end if;
+  if not public.can_serve_restaurant(v_order.restaurant_id) then
+    raise exception 'Not allowed to update this order';
+  end if;
+  v_next := case v_order.status
+    when 'fresh' then 'cooking' when 'cooking' then 'ready'
+    when 'ready' then 'served' else null end;
+  if v_next is null then raise exception 'Order has no next status'; end if;
+  update public.orders set status = v_next
+    where id = p_id;
+end;
+$$;
+
+create or replace function public.record_order_payment(p_id text, p_method text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_order public.orders%rowtype; v_total numeric;
+begin
+  if p_method is null or p_method not in ('cash', 'card_terminal', 'kaspi_qr') then
+    raise exception 'Unsupported payment method';
+  end if;
+  select * into v_order from public.orders where id = p_id for update;
+  if not found then raise exception 'Order not found'; end if;
+  if not public.can_serve_restaurant(v_order.restaurant_id) then
+    raise exception 'Not allowed to record this payment';
+  end if;
+  if v_order.status <> 'served' then
+    raise exception 'Only served orders can be paid';
+  end if;
+  if jsonb_array_length(v_order.items) = 0 then
+    raise exception 'Cannot pay an empty order';
+  end if;
+  select coalesce(sum((item ->> 'price')::numeric * (item ->> 'qty')::numeric), 0)
+    into v_total
+    from jsonb_array_elements(v_order.items) as item;
+  if v_total <= 0 then raise exception 'Order total must be positive'; end if;
+  update public.orders
+    set status = 'paid', paid_at = now(), paid_by = auth.uid(),
+        payment_method = p_method
+    where id = p_id;
+end;
+$$;
+
+create or replace function public.record_order_refund(p_id text, p_method text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_order public.orders%rowtype;
+begin
+  if p_method is null or p_method not in ('cash', 'card_terminal', 'kaspi_qr') then
+    raise exception 'Unsupported refund method';
+  end if;
+  select * into v_order from public.orders where id = p_id for update;
+  if not found then raise exception 'Order not found'; end if;
+  if not public.can_serve_restaurant(v_order.restaurant_id) then
+    raise exception 'Not allowed to record this refund';
+  end if;
+  if v_order.status <> 'paid' then
+    raise exception 'Only paid orders can be refunded';
+  end if;
+  if v_order.payment_method is null or v_order.paid_at is null then
+    raise exception 'Payment record is incomplete';
+  end if;
+  update public.orders
+    set status = 'refunded', refunded_at = now(), refunded_by = auth.uid(),
+        refund_method = p_method
+    where id = p_id;
+end;
+$$;
+
+create or replace function public.cancel_order(p_id text)
+returns void language plpgsql security definer set search_path = public
+as $$
+declare v_order public.orders%rowtype;
+begin
+  select * into v_order from public.orders where id = p_id for update;
+  if not found then return; end if;
+  if not public.can_serve_restaurant(v_order.restaurant_id) then
+    raise exception 'Not allowed to cancel this order';
+  end if;
+  if v_order.status in ('paid', 'refunded', 'cancelled') then
+    raise exception 'This order can no longer be cancelled';
+  end if;
+  update public.orders set status = 'cancelled' where id = p_id;
+end;
+$$;
+
 create or replace function public.toggle_favorite(p_restaurant_id text)
 returns text[] language plpgsql security definer set search_path = public
 as $$
@@ -475,10 +726,37 @@ begin
 end;
 $$;
 
+create or replace function public.notify_order_changes()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.notifications(recipient_id, title, body, data)
+    select p.id, 'New kitchen order', new.created_by_name || ' sent an order',
+      jsonb_build_object('orderId', new.id, 'event', 'order_created')
+    from public.profiles p
+    where p.restaurant_id = new.restaurant_id
+      and p.role in ('admin', 'chef', 'cook', 'bartender');
+    return new;
+  end if;
+  if new.status is distinct from old.status and new.reservation_id is not null then
+    insert into public.notifications(recipient_id, title, body, data)
+    select r.user_id, 'Order updated', 'Your order status is ' || new.status,
+      jsonb_build_object('orderId', new.id, 'event', 'order_' || new.status)
+    from public.reservations r where r.id = new.reservation_id;
+  end if;
+  return new;
+end;
+$$;
+
 drop trigger if exists reservation_notifications on public.reservations;
 create trigger reservation_notifications
   after insert or update of status on public.reservations
   for each row execute function public.notify_reservation_changes();
+drop trigger if exists order_notifications on public.orders;
+create trigger order_notifications
+  after insert or update of status on public.orders
+  for each row execute function public.notify_order_changes();
 
 alter table public.profiles enable row level security;
 alter table public.restaurants enable row level security;
@@ -486,6 +764,7 @@ alter table public.dining_tables enable row level security;
 alter table public.dishes enable row level security;
 alter table public.reservations enable row level security;
 alter table public.orders enable row level security;
+alter table public.shift_reconciliations enable row level security;
 alter table public.reviews enable row level security;
 alter table public.service_entries enable row level security;
 alter table public.checklist_items enable row level security;
@@ -521,9 +800,8 @@ create policy orders_read_guest_or_team on public.orders
     created_by_id = auth.uid()
     or public.can_serve_restaurant(restaurant_id)
   );
-create policy orders_update_service_team on public.orders
-  for update to authenticated using (public.can_serve_restaurant(restaurant_id))
-  with check (public.can_serve_restaurant(restaurant_id));
+create policy shift_reconciliations_read_manager on public.shift_reconciliations
+  for select to authenticated using (public.can_manage_restaurant(restaurant_id));
 create policy reviews_read_authenticated on public.reviews
   for select to authenticated using (true);
 create policy reviews_insert_completed_booking on public.reviews
@@ -550,24 +828,78 @@ create policy device_tokens_manage_own on public.device_tokens
   for all to authenticated using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+values ('restaurant-photos', 'restaurant-photos', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists restaurant_photos_public_read on storage.objects;
+create policy restaurant_photos_public_read on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'restaurant-photos');
+drop policy if exists restaurant_photos_manager_insert on storage.objects;
+create policy restaurant_photos_manager_insert on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'restaurant-photos'
+    and public.can_manage_restaurant((storage.foldername(name))[1])
+  );
+drop policy if exists restaurant_photos_manager_update on storage.objects;
+create policy restaurant_photos_manager_update on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'restaurant-photos'
+    and public.can_manage_restaurant((storage.foldername(name))[1])
+  )
+  with check (
+    bucket_id = 'restaurant-photos'
+    and public.can_manage_restaurant((storage.foldername(name))[1])
+  );
+drop policy if exists restaurant_photos_manager_delete on storage.objects;
+create policy restaurant_photos_manager_delete on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'restaurant-photos'
+    and public.can_manage_restaurant((storage.foldername(name))[1])
+  );
+
 grant select on public.profiles to authenticated;
 grant update (display_name, phone, favorite_restaurant_ids) on public.profiles to authenticated;
 grant select on public.restaurants, public.dining_tables, public.dishes,
   public.reservations, public.orders, public.reviews, public.service_entries,
-  public.checklist_items, public.notifications, public.device_tokens to authenticated;
+  public.checklist_items, public.notifications, public.device_tokens,
+  public.shift_reconciliations to authenticated;
 grant insert, update, delete on public.dining_tables, public.dishes,
   public.service_entries, public.checklist_items to authenticated;
-grant update on public.orders, public.notifications to authenticated;
+grant update on public.restaurants, public.notifications to authenticated;
 grant insert on public.reviews to authenticated;
 revoke execute on function public.register_restaurant(text, text, text, text, text, text, text, integer, integer, integer) from public, anon;
 revoke execute on function public.create_reservation(text, text, text, timestamptz, integer, text, jsonb) from public, anon;
 revoke execute on function public.cancel_reservation(text) from public, anon;
 revoke execute on function public.confirm_reservation(text) from public, anon;
 revoke execute on function public.seat_reservation(text) from public, anon;
+revoke execute on function public.seat_table(text, integer) from public, anon;
+revoke execute on function public.free_table(text) from public, anon;
+revoke execute on function public.create_order(text, text, text, jsonb, text) from public, anon;
+revoke execute on function public.advance_order(text) from public, anon;
+revoke execute on function public.record_order_payment(text, text) from public, anon;
+revoke execute on function public.record_order_refund(text, text) from public, anon;
+revoke execute on function public.save_shift_reconciliation(text, date, jsonb) from public, anon;
+revoke execute on function public.cancel_order(text) from public, anon;
 revoke execute on function public.toggle_favorite(text) from public, anon;
 grant execute on function public.register_restaurant(text, text, text, text, text, text, text, integer, integer, integer) to authenticated;
 grant execute on function public.create_reservation(text, text, text, timestamptz, integer, text, jsonb) to authenticated;
 grant execute on function public.cancel_reservation(text) to authenticated;
 grant execute on function public.confirm_reservation(text) to authenticated;
 grant execute on function public.seat_reservation(text) to authenticated;
+grant execute on function public.seat_table(text, integer) to authenticated;
+grant execute on function public.free_table(text) to authenticated;
+grant execute on function public.create_order(text, text, text, jsonb, text) to authenticated;
+grant execute on function public.advance_order(text) to authenticated;
+grant execute on function public.record_order_payment(text, text) to authenticated;
+grant execute on function public.record_order_refund(text, text) to authenticated;
+grant execute on function public.save_shift_reconciliation(text, date, jsonb) to authenticated;
+grant execute on function public.cancel_order(text) to authenticated;
 grant execute on function public.toggle_favorite(text) to authenticated;

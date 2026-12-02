@@ -6,7 +6,10 @@ import '../../blocs/auth_bloc.dart';
 import '../../blocs/city_cubit.dart';
 import '../../blocs/data_cubit.dart';
 import '../../models/restaurant.dart';
+import '../../models/user.dart';
+import '../../utils/localized_copy.dart';
 import '../../utils/actions.dart';
+import '../../utils/cuisine_localization.dart';
 import '../../utils/formatters.dart';
 import '../../utils/phone.dart';
 import '../../widgets/city_picker.dart';
@@ -98,37 +101,53 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
     }
 
     setState(() => _busy = true);
-    final result = await context.data.run(
-      (repo) => repo.registerRestaurant(
-        adminName: _adminCtrl.text,
-        phone: _phoneCtrl.text,
-        password: _passCtrl.text,
-        name: _nameCtrl.text,
-        city: _city,
-        address: _addressCtrl.text,
-        cuisine: _cuisine,
-        description: _descCtrl.text,
-        openMinutes: _open,
-        closeMinutes: _close,
-        tablesCount: _tablesCount,
-        photos: _photos,
-      ),
-    );
+    late final AuthResult result;
+    try {
+      result = await context.data.run(
+        (repo) => repo.registerRestaurant(
+          adminName: _adminCtrl.text,
+          phone: _phoneCtrl.text,
+          password: _passCtrl.text,
+          name: _nameCtrl.text,
+          city: _city,
+          address: _addressCtrl.text,
+          cuisine: _cuisine,
+          description: _descCtrl.text,
+          openMinutes: _open,
+          closeMinutes: _close,
+          tablesCount: _tablesCount,
+          photos: _photos,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(
+        context,
+        '${context.tr('Не удалось зарегистрировать ресторан', 'Мейрамхананы тіркеу сәтсіз болды')}: $error',
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _busy = false);
 
     if (result.requiresPhoneVerification) {
       final phone = result.verificationPhone!;
+      final dataCubit = context.data;
+      var phoneVerified = false;
       final user = await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => VerifyPhoneScreen(
             phone: phone,
             onVerify: (code) async {
-              final verified = await context.data.run(
-                (repo) => repo.verifyGuestPhone(phone, code),
-              );
-              if (verified == null) return null;
-              return context.data.run(
+              if (!phoneVerified) {
+                final verified = await dataCubit.run(
+                  (repo) => repo.verifyGuestPhone(phone, code),
+                );
+                if (verified == null) return null;
+                phoneVerified = true;
+              }
+              return dataCubit.run(
                 (repo) => repo.finishRestaurantRegistration(
                   adminName: _adminCtrl.text,
                   phone: phone,
@@ -140,10 +159,11 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
                   openMinutes: _open,
                   closeMinutes: _close,
                   tablesCount: _tablesCount,
+                  photos: _photos,
                 ),
               );
             },
-            onResend: () => context.data.run(
+            onResend: () => dataCubit.run(
               (repo) => repo.resendPhoneSignupCode(phone),
             ),
           ),
@@ -166,20 +186,23 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     return Scaffold(
-      appBar: AppBar(title: const Text('Регистрация ресторана')),
+      appBar: AppBar(
+          title: Text(tr('Регистрация ресторана', 'Мейрамхананы тіркеу'))),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           children: [
-            const SectionTitle('Аккаунт администратора'),
+            SectionTitle(tr('Аккаунт администратора', 'Әкімші аккаунты')),
             TextFormField(
               controller: _adminCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: fieldDecoration('Ваше имя и фамилия', Icons.person),
+              decoration: fieldDecoration(
+                  tr('Ваше имя и фамилия', 'Аты-жөніңіз'), Icons.person),
               validator: (v) => (v == null || v.trim().length < 3)
-                  ? 'Введите имя и фамилию'
+                  ? tr('Введите имя и фамилию', 'Аты-жөніңізді енгізіңіз')
                   : null,
             ),
             const SizedBox(height: 14),
@@ -189,53 +212,59 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s\(\)]')),
               ],
-              decoration: fieldDecoration('Номер телефона', Icons.phone,
+              decoration: fieldDecoration(
+                  tr('Номер телефона', 'Телефон нөмірі'), Icons.phone,
                   hint: '+7 701 123 45 67'),
-              validator: (v) =>
-                  isValidPhone(v ?? '') ? null : 'Введите номер телефона',
+              validator: (v) => isValidPhone(v ?? '')
+                  ? null
+                  : tr('Введите номер телефона', 'Телефон нөмірін енгізіңіз'),
             ),
             const SizedBox(height: 14),
             PasswordField(
               controller: _passCtrl,
-              label: 'Пароль (минимум 6 символов)',
+              label: tr(
+                  'Пароль (минимум 6 символов)', 'Құпиясөз (кемінде 6 таңба)'),
               validator: (v) => (v == null || v.length < 6)
-                  ? 'Пароль слишком короткий'
+                  ? tr('Пароль слишком короткий', 'Құпиясөз тым қысқа')
                   : null,
             ),
             const SizedBox(height: 14),
             PasswordField(
               controller: _pass2Ctrl,
-              label: 'Повторите пароль',
-              validator: (v) =>
-                  v != _passCtrl.text ? 'Пароли не совпадают' : null,
+              label: tr('Повторите пароль', 'Құпиясөзді қайталаңыз'),
+              validator: (v) => v != _passCtrl.text
+                  ? tr('Пароли не совпадают', 'Құпиясөздер сәйкес емес')
+                  : null,
             ),
-            const SectionTitle('О ресторане'),
+            SectionTitle(tr('О ресторане', 'Мейрамхана туралы')),
             TextFormField(
               controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: fieldDecoration('Название ресторана', Icons.storefront),
+              decoration: fieldDecoration(
+                  tr('Название ресторана', 'Мейрамхана атауы'),
+                  Icons.storefront),
               validator: (v) => (v == null || v.trim().length < 2)
-                  ? 'Введите название'
+                  ? tr('Введите название', 'Атауын енгізіңіз')
                   : null,
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
               onPressed: _chooseCity,
               icon: const Icon(Icons.location_city),
-              label: Text('Город: $_city'),
+              label: Text(tr('Город: $_city', 'Қала: $_city')),
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _addressCtrl,
               textCapitalization: TextCapitalization.sentences,
-              decoration:
-                  fieldDecoration('Адрес', Icons.place, hint: 'ул. Абая, 150'),
+              decoration: fieldDecoration(tr('Адрес', 'Мекенжай'), Icons.place,
+                  hint: tr('ул. Абая, 150', 'Абай көшесі, 150')),
               validator: (v) => (v == null || v.trim().length < 3)
-                  ? 'Введите адрес'
+                  ? tr('Введите адрес', 'Мекенжайды енгізіңіз')
                   : null,
             ),
             const SizedBox(height: 16),
-            const Text('Кухня'),
+            Text(tr('Кухня', 'Асхана түрі')),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -244,7 +273,7 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
                 for (final c in cuisines)
                   ChoiceChip(
                     avatar: Icon(cuisineIcon(c), size: 18),
-                    label: Text(c),
+                    label: Text(localizedCuisine(context, c)),
                     selected: _cuisine == c,
                     onSelected: (_) => setState(() => _cuisine = c),
                   ),
@@ -255,16 +284,19 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
               controller: _descCtrl,
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
-              decoration: fieldDecoration('Описание', Icons.notes),
+              decoration:
+                  fieldDecoration(tr('Описание', 'Сипаттама'), Icons.notes),
             ),
-            const SectionTitle('Часы работы и столы'),
+            SectionTitle(
+                tr('Часы работы и столы', 'Жұмыс уақыты мен үстелдер')),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => _pickTime(true),
                     icon: const Icon(Icons.wb_sunny_outlined),
-                    label: Text('Открытие ${minutesLabel(_open)}'),
+                    label: Text(tr('Открытие ${minutesLabel(_open)}',
+                        'Ашылуы ${minutesLabel(_open)}')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -272,7 +304,8 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => _pickTime(false),
                     icon: const Icon(Icons.nightlight_outlined),
-                    label: Text('Закрытие ${minutesLabel(_close)}'),
+                    label: Text(tr('Закрытие ${minutesLabel(_close)}',
+                        'Жабылуы ${minutesLabel(_close)}')),
                   ),
                 ),
               ],
@@ -282,8 +315,11 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
               children: [
                 const Icon(Icons.table_restaurant),
                 const SizedBox(width: 10),
-                const Expanded(child: Text('Количество столов в зале')),
+                Expanded(
+                    child: Text(
+                        tr('Количество столов в зале', 'Залдағы үстел саны'))),
                 IconButton.filledTonal(
+                  tooltip: tr('Уменьшить число столов', 'Үстел санын азайту'),
                   onPressed: _tablesCount > 1
                       ? () => setState(() => _tablesCount--)
                       : null,
@@ -297,6 +333,7 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
                           fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
                 IconButton.filled(
+                  tooltip: tr('Увеличить число столов', 'Үстел санын көбейту'),
                   onPressed: _tablesCount < 60
                       ? () => setState(() => _tablesCount++)
                       : null,
@@ -304,15 +341,18 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
                 ),
               ],
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Кабинки, террасу и количество мест можно настроить '
-                'позже в личном кабинете.',
-                style: TextStyle(fontSize: 12, color: Colors.white60),
+                tr(
+                  'Кабинки, террасу и количество мест можно настроить '
+                      'позже в личном кабинете.',
+                  'Бөлмелерді, жазғы алаңды және орын санын кейін жеке кабинеттен баптай аласыз.',
+                ),
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ),
-            const SectionTitle('Фото ресторана'),
+            SectionTitle(tr('Фото ресторана', 'Мейрамхана фотолары')),
             PhotoPickerRow(
               photos: _photos,
               onChanged: (photos) => setState(() => _photos = photos),
@@ -326,7 +366,8 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2.5),
                     )
-                  : const Text('Зарегистрировать ресторан'),
+                  : Text(
+                      tr('Зарегистрировать ресторан', 'Мейрамхананы тіркеу')),
             ),
           ],
         ),
@@ -334,3 +375,4 @@ class _RegisterRestaurantScreenState extends State<RegisterRestaurantScreen> {
     );
   }
 }
+

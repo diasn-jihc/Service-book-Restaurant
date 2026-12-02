@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../blocs/auth_bloc.dart';
 import '../../blocs/data_cubit.dart';
@@ -8,6 +9,8 @@ import '../../models/dining_table.dart';
 import '../../models/dish.dart';
 import '../../models/restaurant.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/cuisine_localization.dart';
+import '../../utils/localized_copy.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/empty_state.dart';
@@ -17,6 +20,7 @@ import '../../widgets/star_rating.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/table_tile.dart';
 import 'booking_screen.dart';
+import '../auth/login_screen.dart';
 
 /// Страница ресторана: фото, информация, столы «сейчас», меню, отзывы.
 class RestaurantDetailScreen extends StatefulWidget {
@@ -32,7 +36,36 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
   int _tab = 0;
   int _photoPage = 0;
 
-  void _book() {
+  Future<void> _book() async {
+    final tr = context.tr;
+    if (context.read<AuthBloc>().state.user == null) {
+      final shouldSignIn = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.person_outline),
+          title: Text(tr('Войдите, чтобы забронировать стол', 'Үстел брондау үшін кіріңіз')),
+          content: Text(tr(
+            'Вы можете смотреть рестораны без аккаунта. Для бронирования войдите или зарегистрируйтесь.',
+            'Мейрамханаларды аккаунтсыз көруге болады. Брондау үшін кіріңіз немесе тіркеліңіз.',
+          )),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(tr('Позже', 'Кейін')),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              icon: const Icon(Icons.login),
+              label: Text(tr('Войти / создать аккаунт', 'Кіру / аккаунт ашу')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || shouldSignIn != true) return;
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      if (!mounted || context.read<AuthBloc>().state.user == null) return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookingScreen(restaurantId: widget.restaurantId),
@@ -42,22 +75,22 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final repo = context.repo;
     final user = context.read<AuthBloc>().state.user;
     final r = repo.restaurantById(widget.restaurantId);
     if (r == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const EmptyState(
+        body: EmptyState(
           icon: Icons.storefront,
-          text: 'Ресторан не найден',
+          text: tr('Ресторан не найден', 'Мейрамхана табылмады'),
         ),
       );
     }
 
     final open = repo.isOpenNow(r);
-    final isFavorite =
-        user != null && repo.isFavorite(user.id, r.id);
+    final isFavorite = user != null && repo.isFavorite(user.id, r.id);
     final rating = repo.ratingOf(r.id);
     final reviews = repo.reviewsOf(r.id);
     final photoCount = r.photos.isEmpty ? 1 : r.photos.length;
@@ -69,7 +102,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
           child: FilledButton.icon(
             onPressed: _book,
             icon: const Icon(Icons.event_seat),
-            label: const Text('Забронировать стол'),
+            label: Text(tr('Забронировать стол', 'Үстел брондау')),
           ),
         ),
       ),
@@ -79,19 +112,23 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
             pinned: true,
             expandedHeight: 270,
             backgroundColor: bgColor,
-          actions: [
-            if (user != null)
-              IconButton(
-                tooltip: isFavorite ? 'Убрать из избранного' : 'В избранное',
-                onPressed: () => context.data.run(
-                  (repository) => repository.toggleFavorite(user.id, r.id),
+            actions: [
+              if (user != null)
+                IconButton(
+                  tooltip: isFavorite
+                      ? tr('Убрать из избранного', 'Таңдаулылардан алып тастау')
+                      : tr('В избранное', 'Таңдаулыларға қосу'),
+                  onPressed: () => context.data.run(
+                    (repository) => repository.toggleFavorite(user.id, r.id),
+                  ),
+                  icon: Icon(
+                    isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: isFavorite
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
                 ),
-                icon: Icon(
-                  isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: isFavorite ? Colors.pinkAccent : null,
-                ),
-              ),
-          ],
+            ],
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
                 r.name,
@@ -140,7 +177,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
                               decoration: BoxDecoration(
                                 color: i == _photoPage
                                     ? Colors.white
-                                    : Colors.white54,
+                                    : Colors.black54,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
@@ -163,12 +200,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       StatusChip(
-                        label: open ? 'Открыто' : 'Закрыто',
+                        label: tr(open ? 'Открыто' : 'Закрыто', open ? 'Ашық' : 'Жабық'),
                         color: open ? freeColor : busyColor,
                         icon: Icons.circle,
                       ),
                       StatusChip(
-                        label: r.cuisine,
+                        label: localizedCuisine(context, r.cuisine),
                         color: skyColor,
                         icon: cuisineIcon(r.cuisine),
                       ),
@@ -183,15 +220,63 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen> {
                   ),
                   const SizedBox(height: 14),
                   _InfoRow(Icons.place_outlined, '${r.city}, ${r.address}'),
-                  _InfoRow(Icons.schedule, 'Работает: ${r.hoursLabel}'),
-                  _InfoRow(Icons.phone_outlined, r.phone),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final storedLink = Uri.tryParse(r.twoGisUrl);
+                      final host = storedLink?.host.toLowerCase() ?? '';
+                      final hasTrustedStoredLink = storedLink != null &&
+                          storedLink.scheme == 'https' &&
+                          (host == '2gis.kz' ||
+                              host.endsWith('.2gis.kz') ||
+                              host == '2gis.com' ||
+                              host.endsWith('.2gis.com'));
+                      final destination = hasTrustedStoredLink
+                          ? storedLink
+                          : Uri.https(
+                              '2gis.kz',
+                              '/search/${r.name}, ${r.city}, ${r.address}',
+                            );
+                      if (!await launchUrl(
+                        destination,
+                        mode: LaunchMode.externalApplication,
+                      )) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(tr('Не удалось открыть 2ГИС', '2GIS ашылмады')),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.directions_outlined),
+                    label: Text(tr('Открыть адрес в 2ГИС', 'Мекенжайды 2GIS-тен ашу')),
+                  ),
+                  _InfoRow(Icons.schedule, '${tr('Часы работы', 'Жұмыс уақыты')}: ${r.hoursLabel}'),
+                  if (r.phone.trim().isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final phoneUri = Uri(scheme: 'tel', path: r.phone);
+                        if (!await launchUrl(phoneUri,
+                                mode: LaunchMode.externalApplication) &&
+                            context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content:
+                                    Text(tr('Не удалось открыть набор номера', 'Қоңырау шалу қолданбасы ашылмады'))),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.phone_outlined),
+                      label: Text('${tr('Позвонить', 'Қоңырау шалу')} · ${r.phone}'),
+                    ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      for (final entry in const [
-                        (0, 'Столы'),
-                        (1, 'Меню'),
-                        (2, 'Отзывы'),
+                      for (final entry in [
+                        (0, tr('Столы', 'Үстелдер')),
+                        (1, tr('Меню', 'Мәзір')),
+                        (2, tr('Отзывы', 'Пікірлер')),
                       ]) ...[
                         ChoiceChip(
                           label: Text(entry.$2),
@@ -228,7 +313,7 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: Colors.white70),
+          Icon(icon, size: 20, color: Colors.black54),
           const SizedBox(width: 10),
           Expanded(child: Text(text)),
         ],
@@ -246,7 +331,31 @@ class _TablesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
+    final locale = Localizations.localeOf(context);
     final tables = repo.tablesOf(restaurant.id);
+    if (context.read<AuthBloc>().state.user == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (restaurant.description.isNotEmpty) ...[
+            SectionTitle(tr('О ресторане', 'Мейрамхана туралы')),
+            Text(restaurant.description,
+                style: const TextStyle(color: Colors.black54, height: 1.4)),
+          ],
+          SectionTitle(tr('Столы и залы', 'Үстелдер мен залдар')),
+          AppCard(
+            child: Text(
+              tr(
+                'В ресторане ${tables.length} столов. Свободное время и стол можно выбрать при бронировании.',
+                'Мейрамханада ${tables.length} үстел бар. Бос уақыт пен үстелді брондау кезінде таңдауға болады.',
+              ),
+              style: const TextStyle(height: 1.4),
+            ),
+          ),
+        ],
+      );
+    }
     final free = repo.tablesCount(restaurant.id, TableStatus.free);
     final reserved = repo.tablesCount(restaurant.id, TableStatus.reserved);
     final busy = repo.tablesCount(restaurant.id, TableStatus.occupied);
@@ -255,31 +364,31 @@ class _TablesTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (restaurant.description.isNotEmpty) ...[
-          const SectionTitle('О ресторане'),
+          SectionTitle(tr('О ресторане', 'Мейрамхана туралы')),
           Text(restaurant.description,
-              style: const TextStyle(color: Colors.white70, height: 1.4)),
+              style: const TextStyle(color: Colors.black54, height: 1.4)),
         ],
-        const SectionTitle('Столы сейчас'),
+        SectionTitle(tr('Столы сейчас', 'Қазір үстелдер')),
         AppCard(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _Count('$free', 'Свободно', freeColor),
-              _Count('$reserved', 'Забронировано', reservedColor),
-              _Count('$busy', 'Занято', busyColor),
+              _Count('$free', tr('Свободно', 'Бос'), freeColor),
+              _Count('$reserved', tr('Забронировано', 'Броньдалған'), reservedColor),
+              _Count('$busy', tr('Занято', 'Бос емес'), busyColor),
             ],
           ),
         ),
         const SizedBox(height: 12),
         const TableLegend(),
         if (tables.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(24),
-            child: Center(child: Text('Столы ещё не добавлены')),
+            child: Center(child: Text(tr('Столы ещё не добавлены', 'Үстелдер әлі қосылмаған'))),
           ),
         for (final zone in TableZone.values) ...[
           if (tables.any((t) => t.zone == zone)) ...[
-            SectionTitle(zone.plural),
+            SectionTitle(zone.localizedPlural(locale)),
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -291,9 +400,12 @@ class _TablesTab extends StatelessWidget {
           ],
         ],
         const SizedBox(height: 8),
-        const Text(
-          'Нажмите «Забронировать стол», чтобы выбрать дату, время и стол.',
-          style: TextStyle(fontSize: 12, color: Colors.white60),
+        Text(
+          tr(
+            'Нажмите «Забронировать стол», чтобы выбрать дату, время и стол.',
+            'Күнді, уақытты және үстелді таңдау үшін «Үстел брондау» батырмасын басыңыз.',
+          ),
+          style: TextStyle(fontSize: 12, color: Colors.black54),
         ),
       ],
     );
@@ -329,10 +441,12 @@ class _MenuTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
+    final locale = Localizations.localeOf(context);
     if (dishes.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(24),
-        child: Center(child: Text('Меню пока не добавлено')),
+        child: Center(child: Text(tr('Меню пока не добавлено', 'Мәзір әлі қосылмаған'))),
       );
     }
 
@@ -341,7 +455,7 @@ class _MenuTab extends StatelessWidget {
       children: [
         for (final category in DishCategory.values)
           if (dishes.any((d) => d.category == category)) ...[
-            SectionTitle(category.title),
+            SectionTitle(category.localizedTitle(locale)),
             for (final dish in dishes.where((d) => d.category == category))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -357,9 +471,8 @@ class _MenuTab extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(dish.name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall),
+                                  style:
+                                      Theme.of(context).textTheme.titleSmall),
                               if (dish.description.isNotEmpty)
                                 Text(dish.description,
                                     style:
@@ -368,7 +481,9 @@ class _MenuTab extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          dish.available ? money(dish.price) : 'Нет в наличии',
+                          dish.available
+                              ? money(dish.price)
+                              : tr('Нет в наличии', 'Қолда жоқ'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -390,12 +505,16 @@ class _ReviewsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final reviews = repo.reviewsOf(restaurantId);
     if (reviews.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(24),
         child: Center(
-          child: Text('Отзывов пока нет. Оставить отзыв можно после визита.'),
+          child: Text(tr(
+            'Отзывов пока нет. Оставить отзыв можно после визита.',
+            'Әзірге пікір жоқ. Пікірді мейрамханаға барғаннан кейін қалдыруға болады.',
+          )),
         ),
       );
     }
@@ -414,12 +533,16 @@ class _ReviewsTab extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(review.userName,
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        child: Text(
+                            review.userName.isEmpty
+                                ? tr('Гость', 'Қонақ')
+                                : review.userName,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
                       ),
                       Text(shortDateFormat.format(review.createdAt),
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white60)),
+                              fontSize: 12, color: Colors.black54)),
                     ],
                   ),
                   const SizedBox(height: 4),

@@ -53,7 +53,8 @@ class ApiClient {
         .post(
           endpoint,
           headers: {'Content-Type': 'application/json; charset=UTF-8'},
-          body: jsonEncode({'entries': entries.map((e) => e.toJson()).toList()}),
+          body:
+              jsonEncode({'entries': entries.map((e) => e.toJson()).toList()}),
         )
         .timeout(const Duration(seconds: 10));
     if (response.statusCode < 200 || response.statusCode >= 300) {

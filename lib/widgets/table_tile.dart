@@ -37,6 +37,7 @@ class TableTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = tableStatusColor(status);
     final accent = Theme.of(context).colorScheme.primary;
+    final locale = Localizations.localeOf(context);
 
     return Opacity(
       opacity: dimmed ? 0.45 : 1,
@@ -66,13 +67,13 @@ class TableTile extends StatelessWidget {
                 ),
               ),
               Text(
-                '${table.zone.title} · ${table.seats} мест',
+                '${table.zone.localizedTitle(locale)} · ${table.seats} ${locale.languageCode == 'kk' ? 'орын' : 'мест'}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 11, color: Colors.white70),
+                style: const TextStyle(fontSize: 11, color: Colors.black54),
               ),
               const SizedBox(height: 4),
               Text(
-                caption ?? status.title,
+                caption ?? status.localizedTitle(locale),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,
@@ -94,6 +95,7 @@ class TableLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context);
     return Wrap(
       spacing: 14,
       runSpacing: 6,
@@ -111,7 +113,8 @@ class TableLegend extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(s.title, style: const TextStyle(fontSize: 12)),
+              Text(s.localizedTitle(locale),
+                  style: const TextStyle(fontSize: 12)),
             ],
           ),
       ],

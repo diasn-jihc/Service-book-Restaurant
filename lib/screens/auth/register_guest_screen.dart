@@ -5,14 +5,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/auth_bloc.dart';
 import '../../blocs/city_cubit.dart';
 import '../../blocs/data_cubit.dart';
+import '../../models/user.dart';
 import '../../utils/actions.dart';
+import '../../utils/localized_copy.dart';
 import '../../utils/phone.dart';
 import '../../widgets/city_picker.dart';
 import '../../widgets/field_decoration.dart';
 import '../../widgets/password_field.dart';
 import 'verify_phone_screen.dart';
 
-/// Регистрация гостя (клиента).
 class RegisterGuestScreen extends StatefulWidget {
   const RegisterGuestScreen({super.key});
 
@@ -54,15 +55,25 @@ class _RegisterGuestScreenState extends State<RegisterGuestScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _busy = true);
-    final result = await context.data.run(
-      (repo) => repo.registerGuest(
-        name: _nameCtrl.text,
-        phone: _phoneCtrl.text,
-        password: _passCtrl.text,
-      ),
-    );
+    late final AuthResult result;
+    try {
+      result = await context.data.run(
+        (repo) => repo.registerGuest(
+          name: _nameCtrl.text,
+          phone: _phoneCtrl.text,
+          password: _passCtrl.text,
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(
+        context,
+        '${context.tr('Не удалось создать аккаунт', 'Аккаунт ашылмады')}: $error',
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _busy = false);
 
@@ -89,7 +100,11 @@ class _RegisterGuestScreenState extends State<RegisterGuestScreen> {
 
     final user = result.user;
     if (user == null) {
-      showMessage(context, result.error ?? 'Не удалось зарегистрироваться');
+      showMessage(
+        context,
+        result.error ??
+            context.tr('Не удалось создать аккаунт.', 'Аккаунт ашылмады.'),
+      );
       return;
     }
     context.read<AuthBloc>().add(SessionStarted(user));
@@ -98,27 +113,30 @@ class _RegisterGuestScreenState extends State<RegisterGuestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final city = context.watch<CityCubit>().state;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Регистрация гостя')),
+      appBar:
+          AppBar(title: Text(tr('Регистрация гостя', 'Қонақ ретінде тіркелу'))),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'Выбирайте рестораны в своём городе, бронируйте столы '
-              'и заказывайте блюда заранее.',
-              style: TextStyle(color: Colors.white70),
+            Text(
+              tr(
+                'Выбирайте рестораны в своём городе, бронируйте столы и заказывайте блюда заранее.',
+                'Қалаңыздағы мейрамханаларды таңдап, үстелге бронь жасап, тағамды алдын ала тапсырыс беріңіз.',
+              ),
+              style: const TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 20),
             TextFormField(
               controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: fieldDecoration('Имя', Icons.person),
-              validator: (v) => (v == null || v.trim().length < 2)
-                  ? 'Введите имя'
+              decoration: fieldDecoration(tr('Имя', 'Аты'), Icons.person),
+              validator: (value) => (value == null || value.trim().length < 2)
+                  ? tr('Введите имя', 'Атыңызды енгізіңіз')
                   : null,
             ),
             const SizedBox(height: 14),
@@ -126,44 +144,50 @@ class _RegisterGuestScreenState extends State<RegisterGuestScreen> {
               controller: _phoneCtrl,
               keyboardType: TextInputType.phone,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s\(\)]')),
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s()]')),
               ],
-              decoration: fieldDecoration('Номер телефона', Icons.phone,
-                  hint: '+7 701 123 45 67'),
-              validator: (v) =>
-                  isValidPhone(v ?? '') ? null : 'Введите номер телефона',
+              decoration: fieldDecoration(
+                tr('Номер телефона', 'Телефон нөмірі'),
+                Icons.phone,
+                hint: '+7 701 123 45 67',
+              ),
+              validator: (value) => isValidPhone(value ?? '')
+                  ? null
+                  : tr('Введите номер +7XXXXXXXXXX',
+                      '+7XXXXXXXXXX нөмірін енгізіңіз'),
             ),
             const SizedBox(height: 14),
             PasswordField(
               controller: _passCtrl,
-              label: 'Пароль (минимум 6 символов)',
-              validator: (v) => (v == null || v.length < 6)
-                  ? 'Пароль слишком короткий'
+              label: tr(
+                  'Пароль (минимум 6 символов)', 'Құпиясөз (кемінде 6 таңба)'),
+              validator: (value) => (value == null || value.length < 6)
+                  ? tr('Пароль слишком короткий', 'Құпиясөз тым қысқа')
                   : null,
             ),
             const SizedBox(height: 14),
             PasswordField(
               controller: _pass2Ctrl,
-              label: 'Повторите пароль',
-              validator: (v) =>
-                  v != _passCtrl.text ? 'Пароли не совпадают' : null,
+              label: tr('Повторите пароль', 'Құпиясөзді қайталаңыз'),
+              validator: (value) => value != _passCtrl.text
+                  ? tr('Пароли не совпадают', 'Құпиясөздер сәйкес емес')
+                  : null,
             ),
             const SizedBox(height: 14),
             OutlinedButton.icon(
               onPressed: _chooseCity,
               icon: const Icon(Icons.location_city),
-              label: Text('Мой город: $city'),
+              label: Text(tr('Мой город: $city', 'Менің қалам: $city')),
             ),
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _busy ? null : _submit,
               child: _busy
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Создать аккаунт'),
+                  : Text(tr('Создать аккаунт', 'Аккаунт ашу')),
             ),
           ],
         ),

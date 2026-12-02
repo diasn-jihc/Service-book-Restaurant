@@ -50,9 +50,11 @@ class EntryDetailScreen extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 16),
               _InfoRow(Icons.category, 'Категория', current.category.title),
-              _InfoRow(Icons.event, 'Дата', dateTimeFormat.format(current.date)),
+              _InfoRow(
+                  Icons.event, 'Дата', dateTimeFormat.format(current.date)),
               _InfoRow(Icons.person, 'Ответственный', current.workerName),
-              _InfoRow(current.workerRole.icon, 'Роль', current.workerRole.title),
+              _InfoRow(
+                  current.workerRole.icon, 'Роль', current.workerRole.title),
               _InfoRow(
                 current.synced ? Icons.cloud_done : Icons.cloud_off,
                 'Сервер',

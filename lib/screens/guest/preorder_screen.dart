@@ -32,10 +32,15 @@ class _PreOrderScreenState extends State<PreOrderScreen> {
   Widget build(BuildContext context) {
     final repo = context.repo;
     final dishes = repo.dishesOf(widget.restaurantId);
+    final availableIds =
+        dishes.where((dish) => dish.available).map((dish) => dish.id).toSet();
+    final selections = Map<String, int>.from(_quantities)
+      ..removeWhere(
+          (id, quantity) => quantity <= 0 || !availableIds.contains(id));
 
     var total = 0;
     var count = 0;
-    _quantities.forEach((id, qty) {
+    selections.forEach((id, qty) {
       final dish = repo.dishById(id);
       if (dish != null) {
         total += dish.price * qty;
@@ -53,12 +58,12 @@ class _PreOrderScreenState extends State<PreOrderScreen> {
             child: Text(
               'Блюда будут готовиться к вашему приходу. '
               'Оплата в ресторане.',
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: Colors.black54),
             ),
           ),
           DishPicker(
             dishes: dishes,
-            quantities: _quantities,
+            quantities: selections,
             onChanged: (q) => setState(() => _quantities = q),
           ),
         ],
@@ -67,7 +72,7 @@ class _PreOrderScreenState extends State<PreOrderScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: FilledButton(
-            onPressed: () => Navigator.of(context).pop(_quantities),
+            onPressed: () => Navigator.of(context).pop(selections),
             child: Text(
               count == 0
                   ? 'Без предзаказа'

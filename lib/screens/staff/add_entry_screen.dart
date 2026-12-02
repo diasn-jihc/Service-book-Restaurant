@@ -106,14 +106,15 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
               value: _resolved,
               onChanged: (v) => setState(() => _resolved = v),
               title: const Text('Вопрос решён'),
-              subtitle: const Text('Выключите, если нужно вернуться к этому позже'),
+              subtitle:
+                  const Text('Выключите, если нужно вернуться к этому позже'),
               contentPadding: EdgeInsets.zero,
             ),
             if (user != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text('Автор: ${user.name} · ${user.role.title}',
-                    style: const TextStyle(color: Colors.white70)),
+                    style: const TextStyle(color: Colors.black54)),
               ),
             FilledButton.icon(
               onPressed: _save,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/localized_copy.dart';
+
 /// Поле пароля с кнопкой «показать / скрыть».
 class PasswordField extends StatefulWidget {
   const PasswordField({
@@ -22,6 +24,7 @@ class _PasswordFieldState extends State<PasswordField> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     return TextFormField(
       controller: widget.controller,
       obscureText: _hidden,
@@ -29,7 +32,9 @@ class _PasswordFieldState extends State<PasswordField> {
         labelText: widget.label,
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
-          tooltip: _hidden ? 'Показать' : 'Скрыть',
+          tooltip: _hidden
+              ? tr('Показать пароль', 'Құпиясөзді көрсету')
+              : tr('Скрыть пароль', 'Құпиясөзді жасыру'),
           icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
           onPressed: () => setState(() => _hidden = !_hidden),
         ),

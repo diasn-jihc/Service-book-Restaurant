@@ -1,5 +1,6 @@
-String normalizePhone(String value) =>
-    value.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+import 'phone.dart' as kazakhstan_phone;
 
-bool isValidPhone(String value) =>
-    RegExp(r'^\+?\d{10,15}$').hasMatch(normalizePhone(value));
+/// Compatibility facade for older screens; keep all phone rules in one place.
+String normalizePhone(String value) => kazakhstan_phone.normalizePhone(value);
+
+bool isValidPhone(String value) => kazakhstan_phone.isValidPhone(value);

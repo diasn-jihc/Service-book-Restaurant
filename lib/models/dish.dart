@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 enum DishCategory { starters, mains, drinks, desserts }
 
 extension DishCategoryInfo on DishCategory {
+  String localizedTitle(Locale locale) => locale.languageCode == 'kk'
+      ? switch (this) {
+          DishCategory.starters => 'Тіскебасарлар',
+          DishCategory.mains => 'Негізгі тағамдар',
+          DishCategory.drinks => 'Сусындар',
+          DishCategory.desserts => 'Тәттілер',
+        }
+      : title;
+
   String get title {
     switch (this) {
       case DishCategory.starters:

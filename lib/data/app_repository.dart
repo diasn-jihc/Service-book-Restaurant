@@ -5,15 +5,18 @@ import '../models/checklist_item.dart';
 import '../models/dining_table.dart';
 import '../models/dish.dart';
 import '../models/food_order.dart';
+import '../models/notification_entry.dart';
 import '../models/reservation.dart';
 import '../models/restaurant.dart';
 import '../models/review.dart';
 import '../models/service_entry.dart';
+import '../models/shift_reconciliation.dart';
 import '../models/user.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_backend.dart';
 import '../utils/password.dart';
 import '../utils/phone.dart';
+import '../utils/formatters.dart';
 import 'seed_data.dart';
 
 /// Все данные приложения и вся бизнес-логика.
@@ -26,6 +29,8 @@ class AppRepository {
   final StorageService _store;
   final SupabaseBackend? _backend;
   AppUser? _remoteUser;
+  bool get hasCloudBackend => _backend != null;
+  String? loadError;
 
   List<AppUser> users = [];
   List<Restaurant> restaurants = [];
@@ -36,6 +41,7 @@ class AppRepository {
   List<Review> reviews = [];
   List<ServiceEntry> entries = [];
   List<ChecklistItem> checklist = [];
+  List<NotificationEntry> notifications = [];
 
   static int _counter = 0;
 
@@ -46,8 +52,36 @@ class AppRepository {
 
   Future<void> load() async {
     if (_backend != null) {
-      final snapshot = await _backend.loadSnapshot();
-      if (snapshot == null) {
+      try {
+        final snapshot = await _backend.loadSnapshot();
+        if (snapshot == null) {
+          final catalog = await _backend.loadPublicCatalog();
+          _remoteUser = null;
+          users = [];
+          restaurants = catalog.restaurants;
+          tables = catalog.tables;
+          dishes = catalog.dishes;
+          reservations = [];
+          orders = [];
+          reviews = catalog.reviews;
+          entries = [];
+          checklist = [];
+          notifications = [];
+        } else {
+          _remoteUser = snapshot.currentUser;
+          users = snapshot.users;
+          restaurants = snapshot.restaurants;
+          tables = snapshot.tables;
+          dishes = snapshot.dishes;
+          reservations = snapshot.reservations;
+          orders = snapshot.orders;
+          reviews = snapshot.reviews;
+          entries = snapshot.entries;
+          checklist = snapshot.checklist;
+          notifications = snapshot.notifications;
+        }
+        loadError = null;
+      } catch (error) {
         _remoteUser = null;
         users = [];
         restaurants = [];
@@ -58,18 +92,9 @@ class AppRepository {
         reviews = [];
         entries = [];
         checklist = [];
-        return;
+        notifications = [];
+        loadError = error.toString();
       }
-      _remoteUser = snapshot.currentUser;
-      users = snapshot.users;
-      restaurants = snapshot.restaurants;
-      tables = snapshot.tables;
-      dishes = snapshot.dishes;
-      reservations = snapshot.reservations;
-      orders = snapshot.orders;
-      reviews = snapshot.reviews;
-      entries = snapshot.entries;
-      checklist = snapshot.checklist;
       return;
     }
 
@@ -83,10 +108,30 @@ class AppRepository {
     entries = _store.readList('entries', ServiceEntry.fromJson);
     checklist = _store.readList('checklist', ChecklistItem.fromJson);
 
-    if (kSeedDemoData && users.isEmpty && restaurants.isEmpty) {
-      seedDemoData(this);
-      await saveAll();
+    if (kSeedDemoData) {
+      var changed = false;
+      if (users.isEmpty && restaurants.isEmpty) {
+        seedDemoData(this);
+        changed = true;
+      }
+      if (seedAdditionalDemoData(this)) changed = true;
+      if (changed) await saveAll();
     }
+  }
+
+  int get unreadNotificationsCount =>
+      notifications.where((notification) => !notification.isRead).length;
+
+  Future<void> markNotificationRead(String id) async {
+    if (_backend == null) return;
+    await _backend.markNotificationRead(id);
+    await load();
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    if (_backend == null) return;
+    await _backend.markAllNotificationsRead();
+    await load();
   }
 
   Future<void> saveUsers() =>
@@ -120,6 +165,62 @@ class AppRepository {
     await saveChecklist();
   }
 
+  Future<ShiftReconciliation?> shiftReconciliation(
+    String restaurantId,
+    String serviceDate,
+  ) async {
+    if (_backend != null) {
+      return _backend.loadShiftReconciliation(restaurantId, serviceDate);
+    }
+    return _store
+        .readList('shift_reconciliations', ShiftReconciliation.fromJson)
+        .where((record) =>
+            record.restaurantId == restaurantId &&
+            record.serviceDate == serviceDate)
+        .firstOrNull;
+  }
+
+  Future<void> saveShiftReconciliation({
+    required String restaurantId,
+    required String serviceDate,
+    required Map<PaymentMethod, int> actualAmounts,
+    required String staffId,
+  }) async {
+    if (staffId.trim().isEmpty) {
+      throw StateError('Не удалось определить сотрудника смены.');
+    }
+    if (actualAmounts.length != PaymentMethod.values.length ||
+        actualAmounts.values.any((amount) => amount < 0)) {
+      throw StateError('Укажите фактическую сумму по каждому способу оплаты.');
+    }
+    if (_backend != null) {
+      await _backend.saveShiftReconciliation(
+        restaurantId: restaurantId,
+        serviceDate: serviceDate,
+        actualAmounts: actualAmounts,
+      );
+      return;
+    }
+
+    final records = _store.readList(
+      'shift_reconciliations',
+      ShiftReconciliation.fromJson,
+    )..removeWhere((record) =>
+        record.restaurantId == restaurantId &&
+        record.serviceDate == serviceDate);
+    records.add(ShiftReconciliation(
+      restaurantId: restaurantId,
+      serviceDate: serviceDate,
+      actualAmounts: actualAmounts,
+      closedAt: DateTime.now(),
+      closedById: staffId,
+    ));
+    await _store.writeList(
+      'shift_reconciliations',
+      records.map((record) => record.toJson()).toList(),
+    );
+  }
+
   // ===================== сессия =====================
 
   AppUser? restoreSession() {
@@ -141,6 +242,16 @@ class AppRepository {
     if (_backend != null) await _backend.signOut();
     _remoteUser = null;
     await _store.remove('session_user');
+    if (_backend != null) await load();
+  }
+
+  Future<void> deleteCurrentGuestAccount() async {
+    if (_backend == null) {
+      throw StateError('Account deletion requires a connected cloud account.');
+    }
+    await _backend.deleteCurrentGuestAccount();
+    _remoteUser = null;
+    await load();
   }
 
   // ===================== поиск по id =====================
@@ -392,9 +503,23 @@ class AppRepository {
   }) async {
     if (number < 1) return 'Номер стола должен быть больше нуля';
     if (seats < 1) return 'У стола должно быть хотя бы одно место';
-    final exists =
-        tablesOf(restaurantId).any((t) => t.number == number);
+    final exists = tablesOf(restaurantId).any((t) => t.number == number);
     if (exists) return 'Стол с номером $number уже есть';
+    if (_backend != null) {
+      try {
+        await _backend.saveTable(DiningTable(
+          id: newId(),
+          restaurantId: restaurantId,
+          number: number,
+          seats: seats,
+          zone: zone,
+        ));
+        await load();
+        return null;
+      } catch (error) {
+        return _authError(error);
+      }
+    }
     tables.add(DiningTable(
       id: newId(),
       restaurantId: restaurantId,
@@ -419,14 +544,25 @@ class AppRepository {
     if (table.occupied && seats < table.guests) {
       return 'Нельзя уменьшить вместимость ниже числа гостей за столом';
     }
-    final exceedsCapacity = reservations.any((r) =>
-        r.tableId == tableId && r.status.isActive && r.guests > seats);
+    final exceedsCapacity = reservations.any(
+        (r) => r.tableId == tableId && r.status.isActive && r.guests > seats);
     if (exceedsCapacity) {
       return 'Нельзя уменьшить вместимость ниже числа гостей в активной брони';
     }
     final clash = tablesOf(table.restaurantId)
         .any((t) => t.number == number && t.id != tableId);
     if (clash) return 'Стол с номером $number уже есть';
+    if (_backend != null) {
+      try {
+        await _backend.saveTable(
+          table.copyWith(number: number, seats: seats, zone: zone),
+        );
+        await load();
+        return null;
+      } catch (error) {
+        return _authError(error);
+      }
+    }
     _replace(tables, (DiningTable t) => t.id == tableId,
         table.copyWith(number: number, seats: seats, zone: zone));
     await saveTables();
@@ -437,9 +573,18 @@ class AppRepository {
     final table = tableById(tableId);
     if (table == null) return null;
     if (table.occupied) return 'За столом сейчас сидят гости';
-    final busy = reservations
-        .any((r) => r.tableId == tableId && r.status.isActive);
+    final busy =
+        reservations.any((r) => r.tableId == tableId && r.status.isActive);
     if (busy) return 'У стола есть активные брони';
+    if (_backend != null) {
+      try {
+        await _backend.deleteTable(tableId);
+        await load();
+        return null;
+      } catch (error) {
+        return _authError(error);
+      }
+    }
     tables.removeWhere((t) => t.id == tableId);
     await saveTables();
     return null;
@@ -450,8 +595,19 @@ class AppRepository {
     final table = tableById(tableId);
     if (table == null) return 'Стол не найден';
     if (guests < 1) return 'Укажите количество гостей';
-    if (guests > table.seats) return 'За этим столом только ${table.seats} мест';
+    if (guests > table.seats) {
+      return 'За этим столом только ${table.seats} мест';
+    }
     if (table.occupied) return 'Этот стол уже занят';
+    if (_backend != null) {
+      try {
+        await _backend.seatTable(tableId, guests);
+        await load();
+        return null;
+      } catch (error) {
+        return _authError(error);
+      }
+    }
     _replace(tables, (DiningTable t) => t.id == tableId, table.seated(guests));
     await saveTables();
     return null;
@@ -470,6 +626,16 @@ class AppRepository {
     });
     if (hasOpenOrders) {
       return 'Сначала закройте заказы стола (оплата или отмена)';
+    }
+
+    if (_backend != null) {
+      try {
+        await _backend.freeTable(tableId);
+        await load();
+        return null;
+      } catch (error) {
+        return _authError(error);
+      }
     }
 
     _replace(tables, (DiningTable t) => t.id == tableId, table.freed());
@@ -522,14 +688,20 @@ class AppRepository {
   }) async {
     final table = tableById(tableId);
     if (table == null) return 'Стол не найден';
+    if (user.role != UserRole.guest) {
+      return 'Бронь можно создать только из аккаунта гостя';
+    }
     if (table.restaurantId != restaurant.id) {
       return 'Выберите стол этого ресторана';
     }
     if (guests < 1) return 'Укажите количество гостей';
-    if (guests > table.seats) return 'За этим столом только ${table.seats} мест';
+    if (guests > table.seats) {
+      return 'За этим столом только ${table.seats} мест';
+    }
     final startMinutes = start.hour * 60 + start.minute;
-    final startsAfterMidnight = restaurant.closeMinutes <= restaurant.openMinutes &&
-        startMinutes < restaurant.closeMinutes;
+    final startsAfterMidnight =
+        restaurant.closeMinutes <= restaurant.openMinutes &&
+            startMinutes < restaurant.closeMinutes;
     final serviceDay = DateTime(
       start.year,
       start.month,
@@ -543,6 +715,25 @@ class AppRepository {
       return 'Этот стол уже занят на выбранное время. Выберите другой';
     }
 
+    final verifiedItems = <OrderItem>[];
+    for (final item in items) {
+      if (item.qty < 1 || item.qty > 99) {
+        return 'Количество блюда должно быть от 1 до 99';
+      }
+      final dish = dishById(item.dishId);
+      if (dish == null ||
+          dish.restaurantId != restaurant.id ||
+          !dish.available) {
+        return 'Одно из выбранных блюд больше недоступно';
+      }
+      verifiedItems.add(OrderItem(
+        dishId: dish.id,
+        name: dish.name,
+        price: dish.price,
+        qty: item.qty,
+      ));
+    }
+
     if (_backend != null) {
       try {
         await _backend.createReservation(
@@ -552,7 +743,7 @@ class AppRepository {
           start: start,
           guests: guests,
           comment: comment,
-          items: items,
+          items: verifiedItems,
         );
         await load();
         return null;
@@ -576,7 +767,7 @@ class AppRepository {
     );
     reservations.add(reservation);
 
-    if (items.isNotEmpty) {
+    if (verifiedItems.isNotEmpty) {
       orders.add(FoodOrder(
         id: newId(),
         restaurantId: restaurant.id,
@@ -584,7 +775,7 @@ class AppRepository {
         reservationId: reservation.id,
         createdById: user.id,
         createdByName: user.name,
-        items: items,
+        items: verifiedItems,
         status: OrderStatus.fresh,
         comment: 'Предзаказ к брони',
         createdAt: DateTime.now(),
@@ -658,8 +849,8 @@ class AppRepository {
 
     _replace(reservations, (Reservation x) => x.id == id,
         r.copyWith(status: ReservationStatus.seated));
-    _replace(tables, (DiningTable t) => t.id == table.id,
-        table.seated(r.guests));
+    _replace(
+        tables, (DiningTable t) => t.id == table.id, table.seated(r.guests));
     await saveReservations();
     await saveTables();
     return null;
@@ -674,6 +865,17 @@ class AppRepository {
     required List<OrderItem> items,
     String comment = '',
   }) async {
+    if (_backend != null) {
+      await _backend.createOrder(
+        id: newId(),
+        restaurantId: restaurantId,
+        tableId: tableId,
+        items: items,
+        comment: comment,
+      );
+      await load();
+      return;
+    }
     orders.add(FoodOrder(
       id: newId(),
       restaurantId: restaurantId,
@@ -694,13 +896,77 @@ class AppRepository {
     final o = orderById(id);
     if (o == null) return;
     final next = o.status.next;
-    if (next == null) return;
+    // Payment is a separate, explicit action so it can never be recorded by
+    // accidentally advancing an order through the kitchen workflow.
+    if (next == null || next == OrderStatus.paid) return;
+    if (_backend != null) {
+      await _backend.advanceOrder(id);
+      await load();
+      return;
+    }
     _replace(
       orders,
       (FoodOrder x) => x.id == id,
-      o.copyWith(
-        status: next,
-        paidAt: next == OrderStatus.paid ? DateTime.now() : null,
+      o.copyWith(status: next),
+    );
+    await saveOrders();
+  }
+
+  Future<void> recordOrderPayment(
+    String id,
+    PaymentMethod method, {
+    required String staffId,
+  }) async {
+    final order = orderById(id);
+    if (order == null || order.status != OrderStatus.served) {
+      throw StateError('Оплатить можно только поданный заказ.');
+    }
+    if (order.total <= 0) {
+      throw StateError('Нельзя принять оплату за заказ с нулевой суммой.');
+    }
+    if (_backend != null) {
+      await _backend.recordOrderPayment(id, method);
+      await load();
+      return;
+    }
+    _replace(
+      orders,
+      (FoodOrder item) => item.id == id,
+      order.copyWith(
+        status: OrderStatus.paid,
+        paidAt: DateTime.now(),
+        paymentMethod: method,
+        paidById: staffId,
+      ),
+    );
+    await saveOrders();
+  }
+
+  Future<void> recordOrderRefund(
+    String id,
+    PaymentMethod method, {
+    required String staffId,
+  }) async {
+    final order = orderById(id);
+    if (order == null || order.status != OrderStatus.paid) {
+      throw StateError('Возврат доступен только для оплаченного заказа.');
+    }
+    if (order.paymentMethod == null) {
+      throw StateError('Для этого заказа не записан способ оплаты.');
+    }
+    if (_backend != null) {
+      await _backend.recordOrderRefund(id, method);
+      await load();
+      return;
+    }
+    _replace(
+      orders,
+      (FoodOrder item) => item.id == id,
+      order.copyWith(
+        status: OrderStatus.refunded,
+        refundedAt: DateTime.now(),
+        refundMethod: method,
+        refundedById: staffId,
       ),
     );
     await saveOrders();
@@ -708,7 +974,12 @@ class AppRepository {
 
   Future<void> cancelOrder(String id) async {
     final o = orderById(id);
-    if (o == null) return;
+    if (o == null || !o.status.isOpen) return;
+    if (_backend != null) {
+      await _backend.cancelOrder(id);
+      await load();
+      return;
+    }
     _replace(orders, (FoodOrder x) => x.id == id,
         o.copyWith(status: OrderStatus.cancelled));
     await saveOrders();
@@ -716,15 +987,16 @@ class AppRepository {
 
   /// Выручка за сегодня (оплаченные заказы).
   int revenueToday(String restaurantId) {
+    return grossRevenueToday(restaurantId) - refundedToday(restaurantId);
+  }
+
+  int grossRevenueToday(String restaurantId) {
     final now = DateTime.now();
     return orders
         .where((o) =>
             o.restaurantId == restaurantId &&
-            o.status == OrderStatus.paid &&
             o.paidAt != null &&
-            o.paidAt!.year == now.year &&
-            o.paidAt!.month == now.month &&
-            o.paidAt!.day == now.day)
+            isSameDay(o.paidAt!, now))
         .fold(0, (sum, o) => sum + o.total);
   }
 
@@ -733,27 +1005,76 @@ class AppRepository {
     return orders
         .where((o) =>
             o.restaurantId == restaurantId &&
-            o.status == OrderStatus.paid &&
             o.paidAt != null &&
-            o.paidAt!.year == now.year &&
-            o.paidAt!.month == now.month &&
-            o.paidAt!.day == now.day)
+            isSameDay(o.paidAt!, now))
         .length;
   }
+
+  int refundedToday(String restaurantId) {
+    final now = DateTime.now();
+    return orders
+        .where((o) =>
+            o.restaurantId == restaurantId &&
+            o.status == OrderStatus.refunded &&
+            o.refundedAt != null &&
+            isSameDay(o.refundedAt!, now))
+        .fold(0, (sum, o) => sum + o.total);
+  }
+
+  int refundedOrdersToday(String restaurantId) {
+    final now = DateTime.now();
+    return orders
+        .where((o) =>
+            o.restaurantId == restaurantId &&
+            o.status == OrderStatus.refunded &&
+            o.refundedAt != null &&
+            isSameDay(o.refundedAt!, now))
+        .length;
+  }
+
+  int cancelledOrderValueToday(String restaurantId) {
+    final now = DateTime.now();
+    return orders
+        .where((o) =>
+            o.restaurantId == restaurantId &&
+            o.status == OrderStatus.cancelled &&
+            isSameDay(o.createdAt, now))
+        .fold(0, (sum, o) => sum + o.total);
+  }
+
+  int awaitingPaymentTotal(String restaurantId) => orders
+      .where((o) =>
+          o.restaurantId == restaurantId && o.status == OrderStatus.served)
+      .fold(0, (sum, o) => sum + o.total);
 
   // ===================== меню =====================
 
   Future<void> addDish(Dish dish) async {
+    if (_backend != null) {
+      await _backend.saveDish(dish);
+      await load();
+      return;
+    }
     dishes.add(dish);
     await saveDishes();
   }
 
   Future<void> updateDish(Dish dish) async {
+    if (_backend != null) {
+      await _backend.saveDish(dish);
+      await load();
+      return;
+    }
     _replace(dishes, (Dish d) => d.id == dish.id, dish);
     await saveDishes();
   }
 
   Future<void> deleteDish(String id) async {
+    if (_backend != null) {
+      await _backend.deleteDish(id);
+      await load();
+      return;
+    }
     dishes.removeWhere((d) => d.id == id);
     await saveDishes();
   }
@@ -780,6 +1101,17 @@ class AppRepository {
       text: text,
       createdAt: DateTime.now(),
     ));
+    if (_backend != null) {
+      final review = reviews.removeLast();
+      try {
+        await _backend.saveReview(review);
+        await load();
+      } catch (error) {
+        reviews.add(review);
+        return _authError(error);
+      }
+      return null;
+    }
     await saveReviews();
     return null;
   }
@@ -793,6 +1125,21 @@ class AppRepository {
     required String password,
     required UserRole role,
   }) async {
+    if (_backend != null) {
+      try {
+        await _backend.createStaffAccount(
+          restaurantId: restaurantId,
+          name: name,
+          phone: phone,
+          password: password,
+          role: role,
+        );
+        await load();
+        return null;
+      } catch (error) {
+        return _authError(error);
+      }
+    }
     if (userByPhone(phone) != null) {
       return 'Этот номер уже зарегистрирован';
     }
@@ -811,6 +1158,11 @@ class AppRepository {
   }
 
   Future<void> removeStaff(String userId) async {
+    if (_backend != null) {
+      await _backend.removeStaffAccount(userId);
+      await load();
+      return;
+    }
     users.removeWhere((u) => u.id == userId);
     await saveUsers();
   }
@@ -818,6 +1170,11 @@ class AppRepository {
   // ===================== профиль ресторана =====================
 
   Future<void> updateRestaurant(Restaurant restaurant) async {
+    if (_backend != null) {
+      await _backend.saveRestaurant(restaurant);
+      await load();
+      return;
+    }
     _replace(restaurants, (Restaurant r) => r.id == restaurant.id, restaurant);
     await saveRestaurants();
   }
@@ -825,16 +1182,35 @@ class AppRepository {
   // ===================== журнал и чек-лист =====================
 
   Future<void> addEntry(ServiceEntry entry) async {
+    if (_backend != null) {
+      await _backend.saveServiceEntry(entry);
+      await load();
+      return;
+    }
     entries.add(entry);
     await saveEntries();
   }
 
   Future<void> removeEntry(String id) async {
+    if (_backend != null) {
+      await _backend.deleteServiceEntry(id);
+      await load();
+      return;
+    }
     entries.removeWhere((e) => e.id == id);
     await saveEntries();
   }
 
   Future<void> toggleEntryResolved(String id) async {
+    if (_backend != null) {
+      final index = entries.indexWhere((entry) => entry.id == id);
+      if (index == -1) return;
+      await _backend.saveServiceEntry(
+        entries[index].copyWith(resolved: !entries[index].resolved),
+      );
+      await load();
+      return;
+    }
     for (var i = 0; i < entries.length; i++) {
       if (entries[i].id == id) {
         entries[i] = entries[i].copyWith(resolved: !entries[i].resolved);
@@ -844,6 +1220,16 @@ class AppRepository {
   }
 
   Future<void> toggleChecklistItem(String id, String workerName) async {
+    if (_backend != null) {
+      final index = checklist.indexWhere((item) => item.id == id);
+      if (index == -1) return;
+      final item = checklist[index];
+      await _backend.saveChecklistItem(
+        item.doneToday ? item.reset() : item.markDone(workerName),
+      );
+      await load();
+      return;
+    }
     for (var i = 0; i < checklist.length; i++) {
       final item = checklist[i];
       if (item.id == id) {
@@ -855,6 +1241,14 @@ class AppRepository {
   }
 
   Future<void> resetChecklist(String restaurantId) async {
+    if (_backend != null) {
+      for (final item
+          in checklist.where((e) => e.restaurantId == restaurantId)) {
+        await _backend.saveChecklistItem(item.reset());
+      }
+      await load();
+      return;
+    }
     for (var i = 0; i < checklist.length; i++) {
       if (checklist[i].restaurantId == restaurantId) {
         checklist[i] = checklist[i].reset();
@@ -942,6 +1336,7 @@ class AppRepository {
           openMinutes: openMinutes,
           closeMinutes: closeMinutes,
           tablesCount: tablesCount,
+          photos: photos,
         );
         return AuthResult.ok(_remoteUser ?? user);
       } catch (error) {
@@ -1014,6 +1409,33 @@ class AppRepository {
     await _backend.resendPhoneSignupCode(phone);
   }
 
+  Future<void> sendPasswordRecoveryCode(String phone) async {
+    if (_backend == null) {
+      throw StateError(
+          'SMS арқылы парольді қалпына келтіру cloud режимінде қолжетімді.');
+    }
+    await _backend.sendPasswordRecoveryCode(phone);
+  }
+
+  Future<AppUser?> finishPasswordRecovery({
+    required String phone,
+    required String code,
+    required String newPassword,
+  }) async {
+    if (_backend == null) {
+      throw StateError(
+          'SMS арқылы парольді қалпына келтіру cloud режимінде қолжетімді.');
+    }
+    final user = await _backend.verifyPasswordRecoveryCode(
+      phone: phone,
+      token: code,
+      newPassword: newPassword,
+    );
+    if (user == null) return null;
+    await load();
+    return _remoteUser ?? user;
+  }
+
   Future<AppUser?> finishRestaurantRegistration({
     required String adminName,
     required String phone,
@@ -1025,6 +1447,7 @@ class AppRepository {
     required int openMinutes,
     required int closeMinutes,
     required int tablesCount,
+    required List<String> photos,
   }) async {
     if (_backend == null) return null;
     try {
@@ -1039,6 +1462,7 @@ class AppRepository {
         openMinutes: openMinutes,
         closeMinutes: closeMinutes,
         tablesCount: tablesCount,
+        photos: photos,
       );
       return _remoteUser;
     } catch (_) {
@@ -1057,6 +1481,7 @@ class AppRepository {
     required int openMinutes,
     required int closeMinutes,
     required int tablesCount,
+    required List<String> photos,
   }) async {
     await _backend!.registerRestaurant(
       id: id,
@@ -1069,6 +1494,7 @@ class AppRepository {
       openMinutes: openMinutes,
       closeMinutes: closeMinutes,
       tablesCount: tablesCount,
+      photos: photos,
     );
     await load();
   }
@@ -1093,7 +1519,8 @@ class AppRepository {
       }
     }
     final user = userByPhone(phone);
-    if (user == null || hashPassword(password, user.salt) != user.passwordHash) {
+    if (user == null ||
+        hashPassword(password, user.salt) != user.passwordHash) {
       return const AuthResult.fail('Неверный номер или пароль');
     }
     return AuthResult.ok(user);

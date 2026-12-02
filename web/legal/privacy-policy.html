@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1211">
+  <title>Политика конфиденциальности — Столик</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background:#0d1211; color:#f8f4e7; }
+    body { margin:0; padding:24px; }
+    main { width:min(100%,820px); margin:24px auto; padding:clamp(22px,5vw,42px); border:1px solid #ffffff1c; border-radius:24px; background:#151d1a; box-sizing:border-box; }
+    h1,h2 { color:#f3a95f; } p,li { color:#d3dad5; line-height:1.65; }
+    .notice { border:1px solid #f3a95f77; border-radius:14px; padding:14px; background:#f3a95f12; }
+    a { color:#f3a95f; }
+  </style>
+  <script src="config.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Политика конфиденциальности «Столик»</h1>
+    <p><strong>Оператор:</strong> <span data-operator>УКАЖИТЕ ЮРИДИЧЕСКОЕ НАЗВАНИЕ</span><br>
+       <strong>Контакт по данным:</strong> <a data-email href="#">УКАЖИТЕ EMAIL</a><br>
+       <strong>Дата обновления:</strong> 19 ноября 2026 года</p>
+    <p id="setup-notice" class="notice">Перед публикацией оператор должен заменить юридические и контактные данные, подтвердить сроки хранения и описать настроенного SMS-провайдера. Этот шаблон нельзя публиковать с незаполненными полями.</p>
+
+    <h2>Какие данные мы обрабатываем</h2>
+    <ul>
+      <li>Имя и номер телефона аккаунта, а также данные, необходимые для входа и подтверждения номера.</li>
+      <li>Для бронирования: ресторан, стол, дата и время визита, число гостей, комментарии, статус брони и история действий.</li>
+      <li>Избранные рестораны, отзывы и предварительные заказы, если пользователь их создаёт.</li>
+      <li>Для ресторанов: сведения о заведении, меню, столах, сотрудниках и рабочих операциях. Фотографии, которые владелец выбирает для профиля, загружаются в хранилище Supabase.</li>
+    </ul>
+
+    <h2>Зачем и с кем делимся данными</h2>
+    <p>Данные используются для входа, бронирования, работы ресторанного кабинета, связи с заведением, обработки запросов по аккаунту и защиты сервиса. Информация о брони и контактный номер передаются ресторану, в котором пользователь создал бронь.</p>
+    <p>Для облачного режима приложение использует Supabase для авторизации, базы данных и хранения фотографий. При подтверждении телефона номер и одноразовый код обрабатываются Supabase Auth и настроенным оператором SMS: <strong data-sms-provider>УКАЖИТЕ SMS-ПРОВАЙДЕРА</strong>.</p>
+    <p>Профильные фотографии заведений доступны публично. Приложение не принимает данные банковских карт и не подтверждает онлайн-платежи Kaspi. Отметки наличных, POS и Kaspi QR, если включены, вносятся сотрудниками ресторана вручную.</p>
+
+    <h2>Хранение и безопасность</h2>
+    <p>Срок хранения и исключения: <strong data-retention>ЗАПОЛНИТЕ СРОК ХРАНЕНИЯ И ЗАКОННЫЕ ИСКЛЮЧЕНИЯ</strong>. Доступ к облачным данным ограничивается ролью пользователя и правилами доступа Supabase; передача данных серверу выполняется по HTTPS.</p>
+
+    <h2>Удаление аккаунта</h2>
+    <p>Гость и сотрудник могут удалить аккаунт на странице <a href="/legal/delete-account.html">запроса на удаление</a> после подтверждения входа. Аккаунт и связанные записи удаляются. Владельцу ресторана сначала нужно передать управление заведением или согласовать его закрытие с оператором.</p>
+    <p>Демо-режим сохраняет данные локально на устройстве. Демо-рестораны с отметкой «Демо» — вымышленные карточки.</p>
+
+    <h2>Ваши вопросы</h2>
+    <p>Запросы на доступ, исправление или удаление данных направляйте оператору: <a data-email href="#">УКАЖИТЕ EMAIL</a>.</p>
+
+    <hr>
+    <h1 lang="kk">«Столик» құпиялық саясаты</h1>
+    <p lang="kk"><strong>Оператор:</strong> <span data-operator>ЗАҢДЫ АТАУЫН КӨРСЕТІҢІЗ</span><br>
+       <strong>Деректер бойынша байланыс:</strong> <a data-email href="#">EMAIL КӨРСЕТІҢІЗ</a></p>
+    <h2 lang="kk">Өңделетін деректер</h2>
+    <p lang="kk">Аккаунт үшін пайдаланушының аты мен телефон нөмірі өңделеді. Бронь кезінде мейрамхана, үстел, келу уақыты, қонақ саны, пікір және бронь күйі сақталады. Таңдаулылар, пікірлер және алдын ала тапсырыстар пайдаланушы оларды жасаған жағдайда өңделеді. Мейрамхана иесі таңдаған профиль фотосуреттері Supabase бұлттық сақтау орнына жүктеледі.</p>
+    <h2 lang="kk">Деректерді пайдалану және беру</h2>
+    <p lang="kk">Деректер кіру, брондау және мейрамхана кабинетінің жұмыс істеуі үшін қолданылады. Бронь туралы ақпарат пен байланыс нөмірі бронь жасалған мейрамханаға беріледі. Бұлттық режимде Supabase, ал телефонды растау үшін Supabase Auth және SMS-провайдер қолданылады: <strong data-sms-provider>SMS-ПРОВАЙДЕРДІ КӨРСЕТІҢІЗ</strong>. Банк картасының деректері жиналмайды; Kaspi төлемі қолданба ішінде автоматты түрде расталмайды.</p>
+    <h2 lang="kk">Сақтау және жою</h2>
+    <p lang="kk">Деректерді сақтау мерзімі мен заңды ерекшеліктері: <strong data-retention>САҚТАУ МЕРЗІМІН ЖӘНЕ ЗАҢДЫ ЕРЕКШЕЛІКТЕРДІ ТОЛТЫРЫҢЫЗ</strong>. Қонақтар мен қызметкерлер аккаунттарын жою парағы арқылы жоя алады. Мейрамхана иесі алдымен мейрамхананы басқа иесіне беру немесе жабу тәртібін операторымен келісуі керек. Сұрақтар бойынша: <a data-email href="#">EMAIL КӨРСЕТІҢІЗ</a>.</p>
+  </main>
+  <script>
+    const config = window.STOLIK_LEGAL_CONFIG;
+    if (config) {
+      if (config.operatorName && !config.operatorName.includes('LEGAL_')) {
+        document.querySelectorAll('[data-operator]').forEach((el) => el.textContent = config.operatorName);
+      }
+      if (config.supportEmail && !config.supportEmail.includes('SUPPORT_')) {
+        document.querySelectorAll('[data-email]').forEach((el) => {
+          el.textContent = config.supportEmail;
+          el.href = `mailto:${config.supportEmail}`;
+        });
+      }
+      const configuredSms = config.smsProviderName && !config.smsProviderName.includes('SMS_');
+      const configuredRetention = config.retentionSummary && !config.retentionSummary.includes('RETENTION_');
+      if (configuredSms) document.querySelectorAll('[data-sms-provider]').forEach((el) => el.textContent = config.smsProviderName);
+      if (configuredRetention) document.querySelectorAll('[data-retention]').forEach((el) => el.textContent = config.retentionSummary);
+      const unresolved = !config.operatorName || config.operatorName.includes('LEGAL_') ||
+        !config.supportEmail || config.supportEmail.includes('SUPPORT_') ||
+        !configuredSms || !configuredRetention;
+      if (!unresolved) document.getElementById('setup-notice').hidden = true;
+    }
+  </script>
+</body>
+</html>

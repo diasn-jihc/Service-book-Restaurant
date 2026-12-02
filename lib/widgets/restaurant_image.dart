@@ -45,7 +45,7 @@ class RestaurantImage extends StatelessWidget {
         child: Icon(
           cuisineIcon(restaurant.cuisine),
           size: 52,
-          color: Colors.white60,
+          color: Colors.black54,
         ),
       ),
     );
@@ -75,7 +75,8 @@ class RestaurantImage extends StatelessWidget {
       child: SizedBox(
         height: height,
         width: double.infinity,
-        child: hasPhoto ? _photo(restaurant.photos[photoIndex]) : _placeholder(),
+        child:
+            hasPhoto ? _photo(restaurant.photos[photoIndex]) : _placeholder(),
       ),
     );
   }

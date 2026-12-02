@@ -27,8 +27,9 @@ class _JournalScreenState extends State<JournalScreen> {
   Widget build(BuildContext context) {
     final repo = context.repo;
     final all = repo.entriesOf(widget.restaurantId);
-    final list =
-        _category == null ? all : all.where((e) => e.category == _category).toList();
+    final list = _category == null
+        ? all
+        : all.where((e) => e.category == _category).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Журнал обслуживания')),
@@ -96,7 +97,7 @@ class _JournalScreenState extends State<JournalScreen> {
                                   Text(
                                     '${e.workerName} · ${dateTimeFormat.format(e.date)}',
                                     style: const TextStyle(
-                                        fontSize: 12, color: Colors.white70),
+                                        fontSize: 12, color: Colors.black54),
                                   ),
                                 ],
                               ),

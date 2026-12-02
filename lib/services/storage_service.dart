@@ -36,7 +36,8 @@ class StorageService {
 
   Future<void> remove(String key) => _prefs.remove(key);
 
-  List<ServiceEntry> loadEntries() => readList('entries', ServiceEntry.fromJson);
+  List<ServiceEntry> loadEntries() =>
+      readList('entries', ServiceEntry.fromJson);
 
   Future<void> saveEntries(List<ServiceEntry> entries) => writeList(
         'entries',
@@ -70,8 +71,8 @@ class StorageService {
   Future<void> saveGuests(int value) => writeInt('guests', value);
 
   List<Worker> loadWorkers() => readList('workers', Worker.fromJson);
-  Future<void> saveWorkers(List<Worker> workers) => writeList(
-        'workers', workers.map((worker) => worker.toJson()).toList());
+  Future<void> saveWorkers(List<Worker> workers) =>
+      writeList('workers', workers.map((worker) => worker.toJson()).toList());
 
   String _passwordKey(String phone) => 'password_$phone';
   bool hasPassword(String phone) => _prefs.containsKey(_passwordKey(phone));
@@ -82,10 +83,13 @@ class StorageService {
     final salt = stored.substring(0, separator);
     return stored.substring(separator + 1) == hashPassword(password, salt);
   }
+
   Future<void> savePassword(String phone, String password) async {
     final salt = makeSalt();
-    await writeString(_passwordKey(phone), '$salt:${hashPassword(password, salt)}');
+    await writeString(
+        _passwordKey(phone), '$salt:${hashPassword(password, salt)}');
   }
+
   Future<void> clearPassword(String phone) => remove(_passwordKey(phone));
   Future<void> movePassword(String from, String to) async {
     final value = readString(_passwordKey(from));
@@ -93,6 +97,7 @@ class StorageService {
     await savePassword(to, value);
     await clearPassword(from);
   }
+
   Future<void> upgradePasswordHash(String phone, String password) async {
     final stored = readString(_passwordKey(phone));
     if (stored != null && !stored.contains(':')) {

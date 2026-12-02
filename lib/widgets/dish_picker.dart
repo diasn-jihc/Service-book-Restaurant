@@ -19,9 +19,12 @@ class DishPicker extends StatelessWidget {
   final Map<String, int> quantities;
   final void Function(Map<String, int> quantities) onChanged;
 
+  static const maxQuantityPerDish = 99;
+
   void _change(Dish dish, int delta) {
     final copy = Map<String, int>.from(quantities);
     final next = (copy[dish.id] ?? 0) + delta;
+    if (next > maxQuantityPerDish) return;
     if (next <= 0) {
       copy.remove(dish.id);
     } else {
@@ -123,7 +126,7 @@ class _DishRow extends StatelessWidget {
               ),
             ],
             IconButton.filled(
-              onPressed: onPlus,
+              onPressed: qty >= DishPicker.maxQuantityPerDish ? null : onPlus,
               icon: const Icon(Icons.add),
             ),
           ],

@@ -46,10 +46,45 @@ class _StaffReservationsScreenState extends State<StaffReservationsScreen> {
         .reversed
         .toList();
 
+    final today = DateUtils.dateOnly(now);
+    final todayReservations = all
+        .where((r) =>
+            DateUtils.isSameDay(r.start, today) &&
+            r.status != ReservationStatus.cancelled)
+        .length;
+    final confirmedToday = all
+        .where((r) =>
+            DateUtils.isSameDay(r.start, today) &&
+            (r.status == ReservationStatus.confirmed ||
+                r.status == ReservationStatus.seated ||
+                r.status == ReservationStatus.completed))
+        .length;
+
     final list = _filter == 0 ? pending : (_filter == 1 ? upcoming : history);
 
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                    child: _ReservationStat(
+                        value: '$todayReservations', label: 'Броней сегодня')),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: _ReservationStat(
+                        value: '${pending.length}', label: 'Ждут ответа')),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: _ReservationStat(
+                        value: '$confirmedToday', label: 'Подтверждено')),
+              ],
+            ),
+          ),
+        ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -79,9 +114,7 @@ class _StaffReservationsScreenState extends State<StaffReservationsScreen> {
           child: list.isEmpty
               ? EmptyState(
                   icon: Icons.event_busy,
-                  text: _filter == 0
-                      ? 'Новых заявок нет'
-                      : 'Здесь пока пусто',
+                  text: _filter == 0 ? 'Новых заявок нет' : 'Здесь пока пусто',
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -99,6 +132,27 @@ class _StaffReservationsScreenState extends State<StaffReservationsScreen> {
   }
 }
 
+class _ReservationStat extends StatelessWidget {
+  const _ReservationStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w800,
+                  )),
+          Text(label,
+              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ],
+      );
+}
+
 class _ReservationCard extends StatelessWidget {
   const _ReservationCard({
     required this.reservation,
@@ -111,8 +165,14 @@ class _ReservationCard extends StatelessWidget {
   final UserRole role;
 
   Future<void> _confirm(BuildContext context) async {
-    await context.data.run((r) => r.confirmReservation(reservation.id));
-    if (context.mounted) showMessage(context, 'Бронь подтверждена');
+    try {
+      await context.data.run((r) => r.confirmReservation(reservation.id));
+      if (context.mounted) showMessage(context, 'Бронь подтверждена');
+    } catch (error) {
+      if (context.mounted) {
+        showMessage(context, 'Не удалось подтвердить бронь: $error');
+      }
+    }
   }
 
   Future<void> _cancel(BuildContext context) async {
@@ -123,13 +183,23 @@ class _ReservationCard extends StatelessWidget {
       yesLabel: 'Отменить бронь',
     );
     if (!ok || !context.mounted) return;
-    await context.data.run((r) => r.cancelReservation(reservation.id));
-    if (context.mounted) showMessage(context, 'Бронь отменена');
+    try {
+      await context.data.run((r) => r.cancelReservation(reservation.id));
+      if (context.mounted) showMessage(context, 'Бронь отменена');
+    } catch (error) {
+      if (context.mounted) {
+        showMessage(context, 'Не удалось отменить бронь: $error');
+      }
+    }
   }
 
   Future<void> _arrived(BuildContext context) async {
-    final error =
-        await context.data.run((r) => r.seatReservation(reservation.id));
+    String? error;
+    try {
+      error = await context.data.run((r) => r.seatReservation(reservation.id));
+    } catch (exception) {
+      error = exception.toString();
+    }
     if (!context.mounted) return;
     showMessage(context, error ?? 'Гости посажены за стол');
   }
@@ -162,7 +232,7 @@ class _ReservationCard extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.person, size: 18, color: Colors.white70),
+              const Icon(Icons.person, size: 18, color: Colors.black54),
               const SizedBox(width: 8),
               Expanded(child: Text('${r.guestName} · ${r.phone}')),
             ],
@@ -171,7 +241,7 @@ class _ReservationCard extends StatelessWidget {
           Row(
             children: [
               const Icon(Icons.table_restaurant,
-                  size: 18, color: Colors.white70),
+                  size: 18, color: Colors.black54),
               const SizedBox(width: 8),
               Text(table == null
                   ? 'Стол удалён'
@@ -183,7 +253,7 @@ class _ReservationCard extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(Icons.edit_note, size: 18, color: Colors.white70),
+                const Icon(Icons.edit_note, size: 18, color: Colors.black54),
                 const SizedBox(width: 8),
                 Expanded(child: Text(r.comment)),
               ],
@@ -196,7 +266,7 @@ class _ReservationCard extends StatelessWidget {
             const SizedBox(height: 4),
             for (final item in order.items)
               Text('${item.name} × ${item.qty}',
-                  style: const TextStyle(color: Colors.white70)),
+                  style: const TextStyle(color: Colors.black54)),
           ],
           if (role.canServe) ...[
             const SizedBox(height: 12),
@@ -238,7 +308,7 @@ class _ReservationCard extends StatelessWidget {
             if (r.status == ReservationStatus.seated)
               const Text(
                 'Гости за столом. После оплаты освободите стол на вкладке «Столы».',
-                style: TextStyle(fontSize: 12, color: Colors.white70),
+                style: TextStyle(fontSize: 12, color: Colors.black54),
               ),
           ],
         ],

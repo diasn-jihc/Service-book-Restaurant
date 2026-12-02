@@ -31,7 +31,9 @@ class TablesScreen extends StatelessWidget {
         return 'Свободен';
       case TableStatus.reserved:
         final next = repo.nextReservationOf(table.id);
-        return next == null ? 'Забронирован' : 'Бронь ${timeFormat.format(next.start)}';
+        return next == null
+            ? 'Забронирован'
+            : 'Бронь ${timeFormat.format(next.start)}';
       case TableStatus.occupied:
         final since = table.since;
         final minutes =
@@ -56,7 +58,8 @@ class TablesScreen extends StatelessWidget {
     if (tables.isEmpty) {
       return const EmptyState(
         icon: Icons.table_restaurant,
-        text: 'Столов пока нет.\nАдминистратор может добавить стол кнопкой «Стол».',
+        text:
+            'Столов пока нет.\nАдминистратор может добавить стол кнопкой «Стол».',
       );
     }
 
@@ -72,8 +75,8 @@ class TablesScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _Count('$free', 'Свободно', tableStatusColor(TableStatus.free)),
-              _Count('$reserved', 'Бронь',
-                  tableStatusColor(TableStatus.reserved)),
+              _Count(
+                  '$reserved', 'Бронь', tableStatusColor(TableStatus.reserved)),
               _Count('$busy', 'Занято', tableStatusColor(TableStatus.occupied)),
               _Count('${repo.guestsNow(restaurantId)}', 'Гостей', Colors.white),
             ],
@@ -281,7 +284,7 @@ class _TableSheet extends StatelessWidget {
                               .titleLarge
                               ?.copyWith(fontWeight: FontWeight.w800)),
                       Text('${table.zone.title} · ${table.seats} мест',
-                          style: const TextStyle(color: Colors.white70)),
+                          style: const TextStyle(color: Colors.black54)),
                     ],
                   ),
                 ),
@@ -306,13 +309,16 @@ class _TableSheet extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            o.items.map((i) => '${i.name} ×${i.qty}').join(', '),
+                            o.items
+                                .map((i) => '${i.name} ×${i.qty}')
+                                .join(', '),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        StatusChip(label: o.status.title, color: o.status.color),
+                        StatusChip(
+                            label: o.status.title, color: o.status.color),
                       ],
                     ),
                   ),
@@ -339,7 +345,7 @@ class _TableSheet extends StatelessWidget {
                               ),
                               Text('${r.guests} гост. · ${r.phone}',
                                   style: const TextStyle(
-                                      fontSize: 12, color: Colors.white70)),
+                                      fontSize: 12, color: Colors.black54)),
                             ],
                           ),
                         ),

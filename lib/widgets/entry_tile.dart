@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../models/service_entry.dart';
+import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'app_card.dart';
 
@@ -49,7 +51,7 @@ class EntryTile extends StatelessWidget {
           ),
           Icon(
             entry.resolved ? Icons.check_circle : Icons.error_outline,
-            color: entry.resolved ? Colors.greenAccent : Colors.orangeAccent,
+            color: entry.resolved ? freeColor : reservedColor,
           ),
         ],
       ),

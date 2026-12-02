@@ -70,7 +70,7 @@ class EntryDetailScreen extends StatelessWidget {
                     Icon(entry.category.icon),
                     const SizedBox(width: 8),
                     Text(entry.category.title,
-                        style: const TextStyle(color: Colors.white70)),
+                        style: const TextStyle(color: Colors.black54)),
                   ],
                 ),
                 const SizedBox(height: 8),

@@ -65,15 +65,22 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
     }
 
     setState(() => _busy = true);
-    await dataCubit.run(
-      (r) => r.createOrder(
-        restaurantId: widget.restaurantId,
-        tableId: widget.tableId,
-        user: user,
-        items: items,
-        comment: _commentCtrl.text.trim(),
-      ),
-    );
+    try {
+      await dataCubit.run(
+        (r) => r.createOrder(
+          restaurantId: widget.restaurantId,
+          tableId: widget.tableId,
+          user: user,
+          items: items,
+          comment: _commentCtrl.text.trim(),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showMessage(context, 'Не удалось отправить заказ: $error');
+      return;
+    }
     if (!mounted) return;
     showMessage(context, 'Заказ отправлен на кухню');
     Navigator.of(context).pop();
@@ -97,7 +104,8 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(table == null ? 'Новый заказ' : 'Заказ · стол №${table.number}'),
+        title: Text(
+            table == null ? 'Новый заказ' : 'Заказ · стол №${table.number}'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -112,7 +120,8 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
             controller: _commentCtrl,
             maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
-            decoration: fieldDecoration('Комментарий для кухни', Icons.edit_note,
+            decoration: fieldDecoration(
+                'Комментарий для кухни', Icons.edit_note,
                 hint: 'Например: без лука, прожарка medium'),
           ),
         ],

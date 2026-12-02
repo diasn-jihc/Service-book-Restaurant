@@ -78,7 +78,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         const SizedBox(height: 12),
-
         AppCard(
           child: BlocBuilder<GuestsCubit, int>(
             builder: (context, guests) {
@@ -118,7 +117,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(height: 12),
-
         Row(
           children: [
             Expanded(
@@ -150,7 +148,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         const SizedBox(height: 12),
-
         _ProgressCard(
           title: 'Открытие смены',
           icon: Icons.wb_sunny,
@@ -169,10 +166,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           onTap: () => widget.onNavigate(2),
         ),
         const SizedBox(height: 12),
-
         _buildMealCard(),
         const SizedBox(height: 20),
-
         Row(
           children: [
             Expanded(
@@ -196,7 +191,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 8),
           ],
         const SizedBox(height: 8),
-
         FilledButton.icon(
           onPressed: () => openAddEntry(context),
           icon: const Icon(Icons.add),
@@ -320,8 +314,8 @@ class _ProgressCard extends StatelessWidget {
               Icon(icon),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(title,
-                    style: Theme.of(context).textTheme.titleMedium),
+                child:
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
               ),
               Text('$done / $total'),
             ],

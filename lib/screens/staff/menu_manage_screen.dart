@@ -38,7 +38,8 @@ class MenuManageScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Меню')),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
-              onPressed: () => showDishForm(context, restaurantId: restaurantId),
+              onPressed: () =>
+                  showDishForm(context, restaurantId: restaurantId),
               icon: const Icon(Icons.add),
               label: const Text('Блюдо'),
             )
@@ -49,8 +50,11 @@ class MenuManageScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
                 for (final category in DishCategory.values)
-                  ..._section(context, category,
-                      dishes.where((d) => d.category == category).toList(), canEdit),
+                  ..._section(
+                      context,
+                      category,
+                      dishes.where((d) => d.category == category).toList(),
+                      canEdit),
               ],
             ),
     );
@@ -92,7 +96,7 @@ class MenuManageScreen extends StatelessWidget {
                               ? money(dish.price)
                               : '${money(dish.price)} · в стоп-листе',
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white70),
+                              fontSize: 12, color: Colors.black54),
                         ),
                       ],
                     ),
@@ -101,8 +105,8 @@ class MenuManageScreen extends StatelessWidget {
                 if (canEdit) ...[
                   Switch(
                     value: dish.available,
-                    onChanged: (v) => context.data.run(
-                        (r) => r.updateDish(dish.copyWith(available: v))),
+                    onChanged: (v) => context.data
+                        .run((r) => r.updateDish(dish.copyWith(available: v))),
                   ),
                   IconButton(
                     tooltip: 'Изменить',
@@ -234,9 +238,8 @@ class _DishFormState extends State<_DishForm> {
                 controller: _nameCtrl,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: fieldDecoration('Название', Icons.restaurant),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Введите название'
-                    : null,
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Введите название' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(

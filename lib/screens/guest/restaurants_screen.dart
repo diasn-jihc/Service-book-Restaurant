@@ -5,19 +5,18 @@ import '../../blocs/auth_bloc.dart';
 import '../../blocs/city_cubit.dart';
 import '../../blocs/data_cubit.dart';
 import '../../data/app_repository.dart';
-import '../../models/dining_table.dart';
-import '../../models/meal.dart';
 import '../../models/restaurant.dart';
-import '../../services/api_client.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/cuisine_localization.dart';
+import '../../utils/localized_copy.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/city_picker.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/restaurant_image.dart';
-import '../../widgets/section_title.dart';
+import '../shared/notifications_screen.dart';
 import 'restaurant_detail_screen.dart';
 
-/// Вкладка «Рестораны»: выбор города, поиск, фильтр по кухне, список.
+/// Р’РєР»Р°РґРєР° В«Р РµСЃС‚РѕСЂР°РЅС‹В»: РІС‹Р±РѕСЂ РіРѕСЂРѕРґР°, РїРѕРёСЃРє, С„РёР»СЊС‚СЂ РїРѕ РєСѓС…РЅРµ, СЃРїРёСЃРѕРє.
 class RestaurantsScreen extends StatefulWidget {
   const RestaurantsScreen({super.key});
 
@@ -30,14 +29,6 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
   String? _cuisine;
   bool _favoritesOnly = false;
   bool _openNowOnly = false;
-  late final Future<Meal> _mealFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _mealFuture = context.read<ApiClient>().fetchRandomMeal();
-  }
-
   Future<void> _chooseCity() async {
     final cubit = context.read<CityCubit>();
     final city = await pickCity(context, cubit.state);
@@ -54,8 +45,18 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
     );
   }
 
+  Future<void> _retryCatalog() async {
+    await context.data.run((repository) => repository.load());
+    if (!mounted) return;
+    final restoredUser = context.data.repo.restoreSession();
+    if (restoredUser != null) {
+      context.read<AuthBloc>().add(SessionStarted(restoredUser));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final city = context.watch<CityCubit>().state;
     final repo = context.repo;
     final authUser = context.read<AuthBloc>().state.user;
@@ -91,12 +92,12 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                   children: [
                     Text(
                       firstName.isEmpty
-                          ? 'Здравствуйте!'
-                          : 'Здравствуйте, $firstName!',
-                      style: const TextStyle(color: Colors.white70),
+                          ? tr('Здравствуйте!', 'Қош келдіңіз!')
+                          : tr('Здравствуйте, $firstName!', 'Қош келдіңіз, $firstName!'),
+                      style: const TextStyle(color: Colors.black54),
                     ),
                     Text(
-                      'Куда пойдём?',
+                      tr('Куда пойдём?', 'Қайда барамыз?'),
                       style: Theme.of(context)
                           .textTheme
                           .headlineSmall
@@ -105,54 +106,105 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                   ],
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: _chooseCity,
-                icon: const Icon(Icons.location_on, size: 20),
-                label: Text(city),
-                style: OutlinedButton.styleFrom(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (authUser != null)
+                    IconButton(
+                      tooltip: tr('Уведомления', 'Хабарландырулар'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const NotificationsScreen(),
+                        ),
+                      ),
+                      icon: Badge(
+                        isLabelVisible: repo.unreadNotificationsCount > 0,
+                        label: Text('${repo.unreadNotificationsCount}'),
+                        child: const Icon(Icons.notifications_outlined),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: _chooseCity,
+                    icon: const Icon(Icons.location_on, size: 20),
+                    label: Text(city),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          _DiscoveryHero(city: city),
+          const SizedBox(height: 16),
+          if (repo.loadError != null) ...[
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(
+                      'Не удалось загрузить каталог. Проверьте интернет и попробуйте ещё раз.',
+                      'Каталог жүктелмеді. Интернетті тексеріп, қайта көріңіз.',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _retryCatalog,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(tr('Повторить', 'Қайталау')),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           const SizedBox(height: 14),
           TextField(
             onChanged: (v) => setState(() => _query = v),
             decoration: InputDecoration(
-              hintText: 'Название, кухня или адрес',
-              prefixIcon: Icon(Icons.search),
+              hintText: tr('Название, кухня или адрес', 'Атауы, асхана түрі немесе мекенжай'),
+              prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Очистить поиск',
+                      tooltip: tr('Очистить поиск', 'Іздеуді тазарту'),
                       onPressed: () => setState(() => _query = ''),
                       icon: const Icon(Icons.close),
                     ),
             ),
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilterChip(
-              avatar: Icon(
-                _favoritesOnly ? Icons.favorite : Icons.favorite_border,
-                size: 18,
-              ),
-              label: Text('Избранное (${favoriteIds.length})'),
-              selected: _favoritesOnly,
-              onSelected: (selected) =>
-                  setState(() => _favoritesOnly = selected),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilterChip(
-              avatar: const Icon(Icons.schedule, size: 18),
-              label: const Text('Открыто сейчас'),
-              selected: _openNowOnly,
-              onSelected: (selected) =>
-                  setState(() => _openNowOnly = selected),
+          SizedBox(
+            height: 42,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                if (user != null) ...[
+                  FilterChip(
+                    avatar: Icon(
+                      _favoritesOnly ? Icons.favorite : Icons.favorite_border,
+                      size: 18,
+                    ),
+                    label: Text(tr('Избранное', 'Таңдаулылар')),
+                    selected: _favoritesOnly,
+                    onSelected: (selected) =>
+                        setState(() => _favoritesOnly = selected),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                FilterChip(
+                  avatar: const Icon(Icons.schedule, size: 18),
+                  label: Text(tr('Открыто сейчас', 'Қазір ашық')),
+                  selected: _openNowOnly,
+                  onSelected: (selected) =>
+                      setState(() => _openNowOnly = selected),
+                ),
+              ],
             ),
           ),
           if (cuisinesHere.length > 1) ...[
@@ -163,7 +215,7 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                 scrollDirection: Axis.horizontal,
                 children: [
                   ChoiceChip(
-                    label: const Text('Все'),
+                    label: Text(tr('Все', 'Барлығы')),
                     selected: _cuisine == null,
                     onSelected: (_) => setState(() => _cuisine = null),
                   ),
@@ -171,7 +223,7 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
                     const SizedBox(width: 8),
                     ChoiceChip(
                       avatar: Icon(cuisineIcon(c), size: 18),
-                      label: Text(c),
+                      label: Text(localizedCuisine(context, c)),
                       selected: _cuisine == c,
                       onSelected: (_) => setState(() => _cuisine = c),
                     ),
@@ -181,15 +233,31 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
             ),
           ],
           const SizedBox(height: 14),
-          _MealIdeaCard(future: _mealFuture),
-          SectionTitle('Рестораны: $city (${shown.length})'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 18, 2, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('Рестораны рядом', 'Жақын маңдағы мейрамханалар'),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (shown.isEmpty)
-            const SizedBox(
+            SizedBox(
               height: 260,
               child: EmptyState(
                 icon: Icons.search_off,
-                text: 'В этом городе пока нет подходящих ресторанов.\n'
-                    'Попробуйте другой город или сбросьте фильтр.',
+                text: tr(
+                  'В этом городе пока нет подходящих ресторанов. Попробуйте другой город или сбросьте фильтр.',
+                  'Бұл қалада мейрамхана табылмады. Басқа қаланы таңдаңыз немесе сүзгіні тазалаңыз.',
+                ),
               ),
             )
           else
@@ -208,6 +276,76 @@ class _RestaurantsScreenState extends State<RestaurantsScreen> {
               ),
               const SizedBox(height: 14),
             ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DiscoveryHero extends StatelessWidget {
+  const _DiscoveryHero({required this.city});
+
+  final String city;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final tr = context.tr;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFE2C4), Color(0xFFFFF8F0)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: accent.withValues(alpha: .22)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'STOLIK · KZ',
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr(
+                    'Забронируйте стол\nи выберите блюда',
+                    'Үстел брондап,\nтағамдарды таңдаңыз',
+                  ),
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800, height: 1.12),
+                ),
+                const SizedBox(height: 9),
+                Text(city,
+                    style:
+                        const TextStyle(color: Colors.black54, fontSize: 13)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: .16),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.restaurant_menu_rounded, color: accent, size: 28),
+          ),
         ],
       ),
     );
@@ -242,7 +380,8 @@ class _RestaurantCard extends StatelessWidget {
           Icon(icon, size: 14, color: color),
           const SizedBox(width: 4),
           Text(text,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -250,11 +389,10 @@ class _RestaurantCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = context.tr;
     final r = restaurant;
     final rating = repo.ratingOf(r.id);
     final reviewsCount = repo.reviewsOf(r.id).length;
-    final totalTables = repo.tablesOf(r.id).length;
-    final freeTables = repo.tablesCount(r.id, TableStatus.free);
     final open = repo.isOpenNow(r);
 
     return AppCard(
@@ -270,30 +408,24 @@ class _RestaurantCard extends StatelessWidget {
                 top: 10,
                 left: 10,
                 child: _badge(
-                  open ? 'Открыто' : 'Закрыто',
+                  tr(open ? 'Открыто' : 'Закрыто', open ? 'Ашық' : 'Жабық'),
                   open ? freeColor : busyColor,
                   Icons.circle,
-                ),
-              ),
-              Positioned(
-                top: 10,
-                right: 10,
-                child: _badge(
-                  'Свободно: $freeTables из $totalTables',
-                  freeTables > 0 ? freeColor : busyColor,
-                  Icons.table_restaurant,
                 ),
               ),
               Positioned(
                 right: 8,
                 bottom: 8,
                 child: IconButton.filledTonal(
-                  tooltip: isFavorite ? 'Убрать из избранного' : 'В избранное',
+                  tooltip: isFavorite
+                      ? tr('Убрать из избранного', 'Таңдаулылардан алып тастау')
+                      : tr('В избранное', 'Таңдаулыларға қосу'),
                   onPressed: onFavoriteTap,
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.black.withAlpha(160),
-                    foregroundColor:
-                        isFavorite ? Colors.pinkAccent : Colors.white,
+                    foregroundColor: isFavorite
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.white,
                   ),
                   icon: Icon(
                     isFavorite ? Icons.favorite : Icons.favorite_border,
@@ -329,8 +461,8 @@ class _RestaurantCard extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ] else
-                      const Text('Нет оценок',
-                          style: TextStyle(color: Colors.white54)),
+                      Text(tr('Нет оценок', 'Бағасы жоқ'),
+                          style: const TextStyle(color: Colors.black54)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -338,7 +470,7 @@ class _RestaurantCard extends StatelessWidget {
                   children: [
                     Icon(cuisineIcon(r.cuisine), size: 16),
                     const SizedBox(width: 6),
-                    Text(r.cuisine),
+                    Text(localizedCuisine(context, r.cuisine)),
                     const SizedBox(width: 14),
                     const Icon(Icons.schedule, size: 16),
                     const SizedBox(width: 6),
@@ -355,7 +487,7 @@ class _RestaurantCard extends StatelessWidget {
                         r.address,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white70),
+                        style: const TextStyle(color: Colors.black54),
                       ),
                     ),
                   ],
@@ -365,65 +497,6 @@ class _RestaurantCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// «Идея дня»: блюдо, которое приходит с сервера (HTTP + JSON).
-class _MealIdeaCard extends StatelessWidget {
-  const _MealIdeaCard({required this.future});
-
-  final Future<Meal> future;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Meal>(
-      future: future,
-      builder: (context, snapshot) {
-        final meal = snapshot.data;
-        if (meal == null) return const SizedBox.shrink(); // загрузка или ошибка
-
-        return AppCard(
-          padding: const EdgeInsets.all(10),
-          gradient: accentGradient(Theme.of(context).colorScheme.primary),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  meal.imageUrl,
-                  width: 64,
-                  height: 64,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: Icon(Icons.restaurant),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Идея дня', style: TextStyle(fontSize: 12)),
-                    Text(
-                      meal.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
-                    Text('${meal.category} • ${meal.area}',
-                        style: const TextStyle(fontSize: 12)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 }

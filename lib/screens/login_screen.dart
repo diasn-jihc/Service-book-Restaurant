@@ -33,7 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Р’С…РѕРґ')),
+        appBar: AppBar(title: const Text('Вход')),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -47,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       const Icon(Icons.restaurant, size: 64),
                       const SizedBox(height: 16),
-                      Text('Р’РѕР№РґРёС‚Рµ РІ Р°РєРєР°СѓРЅС‚',
+                      Text('Войдите в аккаунт',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.headlineSmall),
                       const SizedBox(height: 24),
@@ -55,12 +55,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _phone,
                         keyboardType: TextInputType.phone,
                         decoration: fieldDecoration(
-                            'РќРѕРјРµСЂ С‚РµР»РµС„РѕРЅР°', Icons.phone,
+                            'Номер телефона', Icons.phone,
                             hint: '+77011234567'),
                         validator: (value) {
                           return isValidPhone(value ?? '')
                               ? null
-                              : 'Р’РІРµРґРёС‚Рµ РєРѕСЂСЂРµРєС‚РЅС‹Р№ РЅРѕРјРµСЂ С‚РµР»РµС„РѕРЅР°';
+                              : 'Введите корректный номер телефона';
                         },
                       ),
                       const SizedBox(height: 16),
@@ -68,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _password,
                         obscureText: _obscure,
                         decoration:
-                            fieldDecoration('РџР°СЂРѕР»СЊ', Icons.lock).copyWith(
+                            fieldDecoration('Пароль', Icons.lock).copyWith(
                           suffixIcon: IconButton(
                               onPressed: () =>
                                   setState(() => _obscure = !_obscure),
@@ -77,16 +77,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   : Icons.visibility_off)),
                         ),
                         validator: (value) =>
-                            (value ?? '').isEmpty ? 'Р’РІРµРґРёС‚Рµ РїР°СЂРѕР»СЊ' : null,
+                            (value ?? '').isEmpty ? 'Введите пароль' : null,
                       ),
                       const SizedBox(height: 24),
                       FilledButton(
-                          onPressed: _login, child: const Text('Р’РѕР№С‚Рё')),
+                          onPressed: _login, child: const Text('Войти')),
                       TextButton(
                         onPressed: () => Navigator.of(context).pushReplacement(
                             MaterialPageRoute<void>(
                                 builder: (_) => const RegistrationScreen())),
-                        child: const Text('РќРµС‚ Р°РєРєР°СѓРЅС‚Р°? Р—Р°СЂРµРіРёСЃС‚СЂРёСЂРѕРІР°С‚СЊСЃСЏ'),
+                        child: const Text('Нет аккаунта? Зарегистрироваться'),
                       ),
                     ],
                   ),

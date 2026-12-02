@@ -1,11 +1,11 @@
 {
-    "name": "service_book",
-    "short_name": "service_book",
+    "name": "Столик — рестораны и бронирование",
+    "short_name": "Столик",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0D1211",
+    "theme_color": "#0D1211",
+    "description": "Бронируйте столики в ресторанах Казахстана.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

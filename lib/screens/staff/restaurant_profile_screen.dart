@@ -8,6 +8,7 @@ import '../../widgets/city_picker.dart';
 import '../../widgets/field_decoration.dart';
 import '../../widgets/photo_picker_row.dart';
 import '../../widgets/section_title.dart';
+import '../../widgets/app_card.dart';
 
 /// Профиль ресторана: название, город, адрес, часы работы и фотографии.
 class RestaurantProfileScreen extends StatefulWidget {
@@ -24,6 +25,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _addressCtrl;
+  late final TextEditingController _twoGisCtrl;
   late final TextEditingController _descCtrl;
   late final TextEditingController _phoneCtrl;
   late String _city;
@@ -38,6 +40,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
     final r = context.data.repo.restaurantById(widget.restaurantId)!;
     _nameCtrl = TextEditingController(text: r.name);
     _addressCtrl = TextEditingController(text: r.address);
+    _twoGisCtrl = TextEditingController(text: r.twoGisUrl);
     _descCtrl = TextEditingController(text: r.description);
     _phoneCtrl = TextEditingController(text: r.phone);
     _city = r.city;
@@ -51,6 +54,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _addressCtrl.dispose();
+    _twoGisCtrl.dispose();
     _descCtrl.dispose();
     _phoneCtrl.dispose();
     super.dispose();
@@ -92,6 +96,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
       name: _nameCtrl.text.trim(),
       city: _city,
       address: _addressCtrl.text.trim(),
+      twoGisUrl: _twoGisCtrl.text.trim(),
       description: _descCtrl.text.trim(),
       cuisine: _cuisine,
       phone: _phoneCtrl.text.trim(),
@@ -119,14 +124,54 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
               photos: _photos,
               onChanged: (p) => setState(() => _photos = p),
             ),
+            const SizedBox(height: 12),
+            Builder(builder: (context) {
+              final current =
+                  context.data.repo.restaurantById(widget.restaurantId);
+              final missing = current
+                      ?.copyWith(
+                        address: _addressCtrl.text,
+                        twoGisUrl: _twoGisCtrl.text,
+                        phone: _phoneCtrl.text,
+                        description: _descCtrl.text,
+                        photos: _photos,
+                      )
+                      .profileCompletionIssues ??
+                  const <String>[];
+              final progress = 1 - missing.length / 5;
+              return AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Expanded(child: Text('Профиль ресторана')),
+                      Text('${(progress * 100).round()}%'),
+                    ]),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(value: progress),
+                    if (missing.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                          'Чтобы гости лучше находили вас: ${missing.join(' · ')}',
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.black54)),
+                    ] else ...[
+                      const SizedBox(height: 8),
+                      const Text('Основная информация заполнена',
+                          style:
+                              TextStyle(fontSize: 12, color: Colors.black54)),
+                    ],
+                  ],
+                ),
+              );
+            }),
             const SectionTitle('Основное'),
             TextFormField(
               controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
               decoration: fieldDecoration('Название', Icons.storefront),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Введите название'
-                  : null,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Введите название' : null,
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -137,14 +182,47 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _addressCtrl,
+              onChanged: (_) => setState(() {}),
               decoration: fieldDecoration('Адрес', Icons.place_outlined),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Введите адрес'
-                  : null,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Введите адрес' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _twoGisCtrl,
+              onChanged: (_) => setState(() {}),
+              keyboardType: TextInputType.url,
+              decoration: fieldDecoration(
+                'Ссылка на ресторан в 2ГИС (необязательно)',
+                Icons.map_outlined,
+              ),
+              validator: (value) {
+                final input = value?.trim() ?? '';
+                if (input.isEmpty) return null;
+                final uri = Uri.tryParse(input);
+                final host = uri?.host.toLowerCase() ?? '';
+                if (uri == null ||
+                    uri.scheme != 'https' ||
+                    !(host == '2gis.kz' ||
+                        host.endsWith('.2gis.kz') ||
+                        host == '2gis.com' ||
+                        host.endsWith('.2gis.com'))) {
+                  return 'Укажите HTTPS-ссылку с сайта 2ГИС';
+                }
+                return null;
+              },
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Откройте карточку ресторана в 2ГИС и скопируйте ссылку.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _phoneCtrl,
+              onChanged: (_) => setState(() {}),
               keyboardType: TextInputType.phone,
               decoration: fieldDecoration('Телефон ресторана', Icons.phone),
             ),
@@ -165,6 +243,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _descCtrl,
+              onChanged: (_) => setState(() {}),
               maxLines: 3,
               textCapitalization: TextCapitalization.sentences,
               decoration: fieldDecoration('Описание', Icons.notes),

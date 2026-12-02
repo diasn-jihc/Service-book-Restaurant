@@ -40,6 +40,7 @@ class Restaurant {
   final String name;
   final String city;
   final String address;
+  final String twoGisUrl;
   final String description;
   final String cuisine;
   final String phone;
@@ -53,6 +54,7 @@ class Restaurant {
     required this.name,
     required this.city,
     required this.address,
+    this.twoGisUrl = '',
     required this.description,
     required this.cuisine,
     required this.phone,
@@ -64,10 +66,22 @@ class Restaurant {
   String get hoursLabel =>
       '${minutesLabel(openMinutes)} – ${minutesLabel(closeMinutes)}';
 
+  List<String> get profileCompletionIssues => [
+        if (address.trim().isEmpty) 'Укажите адрес',
+        if (twoGisUrl.trim().isEmpty) 'Добавьте ссылку на 2ГИС',
+        if (phone.trim().isEmpty) 'Добавьте телефон',
+        if (description.trim().isEmpty) 'Расскажите о ресторане',
+        if (photos.isEmpty) 'Загрузите фотографии',
+      ];
+
+  double get profileCompletion =>
+      (1 - profileCompletionIssues.length / 5).clamp(0.0, 1.0).toDouble();
+
   Restaurant copyWith({
     String? name,
     String? city,
     String? address,
+    String? twoGisUrl,
     String? description,
     String? cuisine,
     String? phone,
@@ -81,6 +95,7 @@ class Restaurant {
       name: name ?? this.name,
       city: city ?? this.city,
       address: address ?? this.address,
+      twoGisUrl: twoGisUrl ?? this.twoGisUrl,
       description: description ?? this.description,
       cuisine: cuisine ?? this.cuisine,
       phone: phone ?? this.phone,
@@ -96,6 +111,7 @@ class Restaurant {
         'name': name,
         'city': city,
         'address': address,
+        'twoGisUrl': twoGisUrl,
         'description': description,
         'cuisine': cuisine,
         'phone': phone,
@@ -111,6 +127,7 @@ class Restaurant {
       name: json['name'] as String,
       city: json['city'] as String,
       address: (json['address'] as String?) ?? '',
+      twoGisUrl: (json['twoGisUrl'] as String?) ?? '',
       description: (json['description'] as String?) ?? '',
       cuisine: (json['cuisine'] as String?) ?? cuisines.first,
       phone: (json['phone'] as String?) ?? '',

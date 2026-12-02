@@ -8,6 +8,16 @@ const reservationDuration = Duration(minutes: 120);
 enum ReservationStatus { pending, confirmed, seated, completed, cancelled }
 
 extension ReservationStatusInfo on ReservationStatus {
+  String localizedTitle(Locale locale) => locale.languageCode == 'kk'
+      ? switch (this) {
+          ReservationStatus.pending => 'Күтуде',
+          ReservationStatus.confirmed => 'Расталды',
+          ReservationStatus.seated => 'Үстелге отырды',
+          ReservationStatus.completed => 'Аяқталды',
+          ReservationStatus.cancelled => 'Тоқтатылды',
+        }
+      : title;
+
   String get title {
     switch (this) {
       case ReservationStatus.pending:
@@ -32,7 +42,7 @@ extension ReservationStatusInfo on ReservationStatus {
       case ReservationStatus.seated:
         return skyColor;
       case ReservationStatus.completed:
-        return Colors.white54;
+        return Colors.black54;
       case ReservationStatus.cancelled:
         return busyColor;
     }
@@ -112,14 +122,14 @@ class Reservation {
       userId: json['userId'] as String,
       guestName: (json['guestName'] as String?) ?? '',
       phone: (json['phone'] as String?) ?? '',
-      start: DateTime.parse(json['start'] as String),
+      start: DateTime.parse(json['start'] as String).toLocal(),
       guests: json['guests'] as int,
       status: ReservationStatus.values.firstWhere(
         (s) => s.name == json['status'],
         orElse: () => ReservationStatus.pending,
       ),
       comment: (json['comment'] as String?) ?? '',
-      createdAt: DateTime.parse(json['createdAt'] as String),
+      createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
     );
   }
 }

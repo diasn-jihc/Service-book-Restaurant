@@ -2,7 +2,30 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-enum OrderStatus { fresh, cooking, ready, served, paid, cancelled }
+enum OrderStatus { fresh, cooking, ready, served, paid, refunded, cancelled }
+
+enum PaymentMethod { cash, cardTerminal, kaspiQr }
+
+extension PaymentMethodInfo on PaymentMethod {
+  String get title => switch (this) {
+        PaymentMethod.cash => 'Наличные',
+        PaymentMethod.cardTerminal => 'Банковская карта · POS-терминал',
+        PaymentMethod.kaspiQr => 'Kaspi QR · получение проверено',
+      };
+
+  String get databaseValue => switch (this) {
+        PaymentMethod.cash => 'cash',
+        PaymentMethod.cardTerminal => 'card_terminal',
+        PaymentMethod.kaspiQr => 'kaspi_qr',
+      };
+
+  static PaymentMethod? fromDatabase(String? value) => switch (value) {
+        'cash' => PaymentMethod.cash,
+        'card_terminal' => PaymentMethod.cardTerminal,
+        'kaspi_qr' => PaymentMethod.kaspiQr,
+        _ => null,
+      };
+}
 
 extension OrderStatusInfo on OrderStatus {
   String get title {
@@ -17,6 +40,8 @@ extension OrderStatusInfo on OrderStatus {
         return 'Подан';
       case OrderStatus.paid:
         return 'Оплачен';
+      case OrderStatus.refunded:
+        return 'Возвращён';
       case OrderStatus.cancelled:
         return 'Отменён';
     }
@@ -31,16 +56,21 @@ extension OrderStatusInfo on OrderStatus {
       case OrderStatus.ready:
         return freeColor;
       case OrderStatus.served:
-        return const Color(0xFFA78BFA);
+        return const Color(0xFF8A5B32);
       case OrderStatus.paid:
-        return Colors.white54;
+        return Colors.black54;
+      case OrderStatus.refunded:
+        return reservedColor;
       case OrderStatus.cancelled:
         return busyColor;
     }
   }
 
   /// Заказ ещё в работе.
-  bool get isOpen => this != OrderStatus.paid && this != OrderStatus.cancelled;
+  bool get isOpen =>
+      this != OrderStatus.paid &&
+      this != OrderStatus.refunded &&
+      this != OrderStatus.cancelled;
 
   /// Следующий статус, null если дальше некуда.
   OrderStatus? get next {
@@ -54,6 +84,7 @@ extension OrderStatusInfo on OrderStatus {
       case OrderStatus.served:
         return OrderStatus.paid;
       case OrderStatus.paid:
+      case OrderStatus.refunded:
       case OrderStatus.cancelled:
         return null;
     }
@@ -69,8 +100,9 @@ extension OrderStatusInfo on OrderStatus {
       case OrderStatus.ready:
         return 'Подано';
       case OrderStatus.served:
-        return 'Оплачено';
+        return 'Выбрать способ оплаты';
       case OrderStatus.paid:
+      case OrderStatus.refunded:
       case OrderStatus.cancelled:
         return '';
     }
@@ -117,6 +149,11 @@ class FoodOrder {
   final DateTime createdAt;
   final DateTime? forTime; // к какому времени готовить предзаказ
   final DateTime? paidAt;
+  final PaymentMethod? paymentMethod;
+  final String? paidById;
+  final DateTime? refundedAt;
+  final PaymentMethod? refundMethod;
+  final String? refundedById;
 
   const FoodOrder({
     required this.id,
@@ -131,13 +168,26 @@ class FoodOrder {
     required this.createdAt,
     this.forTime,
     this.paidAt,
+    this.paymentMethod,
+    this.paidById,
+    this.refundedAt,
+    this.refundMethod,
+    this.refundedById,
   });
 
   int get total => items.fold(0, (sum, item) => sum + item.sum);
   int get itemsCount => items.fold(0, (sum, item) => sum + item.qty);
   bool get isPreorder => reservationId != null;
 
-  FoodOrder copyWith({OrderStatus? status, DateTime? paidAt}) {
+  FoodOrder copyWith({
+    OrderStatus? status,
+    DateTime? paidAt,
+    PaymentMethod? paymentMethod,
+    String? paidById,
+    DateTime? refundedAt,
+    PaymentMethod? refundMethod,
+    String? refundedById,
+  }) {
     return FoodOrder(
       id: id,
       restaurantId: restaurantId,
@@ -151,6 +201,11 @@ class FoodOrder {
       createdAt: createdAt,
       forTime: forTime,
       paidAt: paidAt ?? this.paidAt,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
+      paidById: paidById ?? this.paidById,
+      refundedAt: refundedAt ?? this.refundedAt,
+      refundMethod: refundMethod ?? this.refundMethod,
+      refundedById: refundedById ?? this.refundedById,
     );
   }
 
@@ -167,11 +222,17 @@ class FoodOrder {
         'createdAt': createdAt.toIso8601String(),
         'forTime': forTime?.toIso8601String(),
         'paidAt': paidAt?.toIso8601String(),
+        'paymentMethod': paymentMethod?.databaseValue,
+        'paidById': paidById,
+        'refundedAt': refundedAt?.toIso8601String(),
+        'refundMethod': refundMethod?.databaseValue,
+        'refundedById': refundedById,
       };
 
   factory FoodOrder.fromJson(Map<String, dynamic> json) {
     final forText = json['forTime'] as String?;
     final paidText = json['paidAt'] as String?;
+    final refundedText = json['refundedAt'] as String?;
     return FoodOrder(
       id: json['id'] as String,
       restaurantId: json['restaurantId'] as String,
@@ -187,9 +248,18 @@ class FoodOrder {
         orElse: () => OrderStatus.fresh,
       ),
       comment: (json['comment'] as String?) ?? '',
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      forTime: forText == null ? null : DateTime.tryParse(forText),
-      paidAt: paidText == null ? null : DateTime.tryParse(paidText),
+      createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+      forTime: forText == null ? null : DateTime.tryParse(forText)?.toLocal(),
+      paidAt: paidText == null ? null : DateTime.tryParse(paidText)?.toLocal(),
+      paymentMethod:
+          PaymentMethodInfo.fromDatabase(json['paymentMethod'] as String?),
+      paidById: json['paidById'] as String?,
+      refundedAt: refundedText == null
+          ? null
+          : DateTime.tryParse(refundedText)?.toLocal(),
+      refundMethod:
+          PaymentMethodInfo.fromDatabase(json['refundMethod'] as String?),
+      refundedById: json['refundedById'] as String?,
     );
   }
 }
